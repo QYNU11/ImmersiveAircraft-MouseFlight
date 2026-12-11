@@ -37,7 +37,6 @@ behind the reticle.
 
   ![TPP0](images/TPP0.jpg)
 
-  ![TPP0](images/TPP.jpg)
 
 - **First person**: the camera is locked to the nose, close to the War Thunder cockpit view.
 
