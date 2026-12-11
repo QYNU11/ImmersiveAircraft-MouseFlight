@@ -1,13 +1,16 @@
 package immersive_aircraft;
 
 import immersive_aircraft.client.KeyBindings;
+import immersive_aircraft.client.MouseFlight;
 import immersive_aircraft.config.Config;
+import immersive_aircraft.config.ConfigScreen;
 import immersive_aircraft.entity.InventoryVehicleEntity;
 import immersive_aircraft.entity.VehicleEntity;
 import immersive_aircraft.network.ClientNetworkManager;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 
 public class ClientMain {
@@ -38,6 +41,15 @@ public class ClientMain {
             return;
         }
         lastTime = client.level.getGameTime();
+
+        // Mouse flight input sampling. Must run exactly once per game tick.
+        MouseFlight.tick();
+
+        // Loader-independent config screen entry. Forge has the mod list button and Fabric has
+        // ModMenu, but this keybind works on both.
+        if (KeyBindings.openConfig.consumeClick()) {
+            openConfigScreen();
+        }
 
         // Toggle view when entering a vehicle
         if (Config.getInstance().separateCamera) {
@@ -76,6 +88,22 @@ public class ClientMain {
             }
         } else {
             activeTicks = 0;
+        }
+    }
+
+    /**
+     * Opens the Cloth Config screen. If Cloth Config is not installed this degrades to a chat
+     * message instead of dying with a NoClassDefFoundError.
+     */
+    private static void openConfigScreen() {
+        try {
+            Class.forName("me.shedaniel.clothconfig2.api.ConfigBuilder");
+            Minecraft.getInstance().setScreen(ConfigScreen.getScreen(Config.getInstance()));
+        } catch (Throwable t) {
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (player != null) {
+                player.displayClientMessage(Component.translatable("immersive_aircraft.config_unavailable"), true);
+            }
         }
     }
 }

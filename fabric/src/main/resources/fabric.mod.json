@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "immersive_aircraft",
   "version": "${version}",
-  "name": "Immersive Aircraft",
-  "description": "A bunch of rustic aircraft to travel, transport, and explore!\n",
+  "name": "Immersive Aircraft: Mouse Flight Fork",
+  "description": "Rustic aircraft with War Thunder style mouse flight, a flight HUD (THR/SPD/ALT/RALT) and afterburner (WEP).\\n\\nAn unofficial fork of Immersive Aircraft by Luke100000 (GPL-3.0). Everything is opt-in and off by default; with mouse flight disabled the behaviour is identical to upstream. Not affiliated with Gaijin Entertainment.\\n\\n沉浸式飞机的非官方分支：新增战争雷霆式鼠标飞行、飞控 HUD（油门/速度/海拔/相对高度）与加力（WEP）。全部为可选功能且默认关闭，关闭时与上游完全一致。",
   "authors": [
     "Luke100000"
   ],

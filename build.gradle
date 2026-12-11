@@ -56,7 +56,7 @@ def getAppVersion = { ->
         return tag
     } catch (Exception e) {
         println "Warning: ${e.message}, is git installed?"
-        return rootProject.minecraft_version + "-DEV"
+        return rootProject.minecraft_version + "-MouseFlight"
     }
 } as Object
 

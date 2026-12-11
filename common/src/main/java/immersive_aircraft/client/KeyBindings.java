@@ -16,6 +16,8 @@ public class KeyBindings {
 
     public static final KeyMapping left, right, forward, backward, up, down, pull, push;
     public static final KeyMapping dismount, boost, use;
+    public static final KeyMapping mouseFlightFreeLook;
+    public static final KeyMapping openConfig;
 
     static {
         if (Config.getInstance().useCustomKeybindSystem && Main.MOD_LOADER.equals("fabric")) {
@@ -46,6 +48,8 @@ public class KeyBindings {
 
         dismount = newKey("dismount", GLFW.GLFW_KEY_R);
         boost = newKey("boost", GLFW.GLFW_KEY_B);
+        mouseFlightFreeLook = newKey("mouse_flight_free_look", GLFW.GLFW_KEY_LEFT_ALT);
+        openConfig = newKey("open_config", GLFW.GLFW_KEY_RIGHT_BRACKET);
     }
 
     private static KeyMapping newFallbackKey(String name, Supplier<KeyMapping> fallback) {

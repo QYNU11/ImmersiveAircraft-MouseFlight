@@ -59,6 +59,16 @@ public class OverlayRenderer {
                 }
             }
 
+            // Mouse flight reticle / CCIP indicators (no upgrade item required)
+            if (client.player.getRootVehicle() instanceof VehicleEntity vehicle) {
+                MouseFlightHud.render(context, client, tickDelta, vehicle);
+            }
+
+            // War Thunder style flight HUD (THR / SPD / ALT / RALT), config gated
+            if (client.player.getRootVehicle() instanceof EngineVehicle aircraft) {
+                WtFlightHud.render(context, client, tickDelta, aircraft);
+            }
+
             // Health
             if (client.player.getRootVehicle() instanceof VehicleEntity vehicle) {
                 INSTANCE.renderAircraftHealth(client, context, vehicle, barHeightOffset);

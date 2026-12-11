@@ -2,6 +2,7 @@ package immersive_aircraft.mixin.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import immersive_aircraft.client.MouseFlight;
 import immersive_aircraft.entity.VehicleEntity;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.GameRenderer;
@@ -25,9 +26,28 @@ public abstract class GameRendererMixin {
     public void immersiveAircraft$renderWorld(float tickDelta, long limitTime, PoseStack matrices, CallbackInfo ci) {
         Entity entity = mainCamera.getEntity();
         //noinspection ConstantValue
-        if (entity != null && !mainCamera.isDetached() && entity.getRootVehicle() instanceof VehicleEntity vehicle) {
+        if (entity != null && entity.getRootVehicle() instanceof VehicleEntity vehicle) {
+            // Third person: position and orientation are both handled by CameraMixin, so nothing
+            // is applied here. First person: only the orientation was taken over (setRotation
+            // uses the vehicle yaw/pitch), and the eye offset compensation below MUST still run
+            // -- that translate moves the render origin from the camera position (the eye point)
+            // into the vehicle frame. Skipping it shifts the whole aircraft model by roughly one
+            // eye height and the camera ends up inside the hull. Roll and pitch must not be
+            // stacked either: pitch is already part of setRotation, so stacking doubles it.
+            boolean mouseNose = false;
+            if (MouseFlight.cameraOverridden(vehicle)) {
+                if (!MouseFlight.lockToNose()) {
+                    return;
+                }
+                mouseNose = true;
+            }
+
+            if (mainCamera.isDetached()) {
+                return;
+            }
+
             // rotate camera
-            if (vehicle.adaptPlayerRotation) {
+            if (vehicle.adaptPlayerRotation && !mouseNose) {
                 matrices.mulPose(Axis.ZP.rotationDegrees(vehicle.getRoll(tickDelta)));
                 matrices.mulPose(Axis.XP.rotationDegrees(vehicle.getViewXRot(tickDelta)));
             }

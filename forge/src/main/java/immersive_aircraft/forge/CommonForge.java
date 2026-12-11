@@ -5,9 +5,11 @@ import immersive_aircraft.forge.cobalt.network.NetworkHandlerImpl;
 import immersive_aircraft.forge.cobalt.registration.CobaltFuelRegistryImpl;
 import immersive_aircraft.forge.cobalt.registration.RegistrationImpl;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.RegistryObject;
 
@@ -34,6 +36,12 @@ public final class CommonForge {
         Messages.loadMessages();
 
         DEF_REG.register(FMLJavaModLoadingContext.get().getModEventBus());
+
+        // The config screen must be registered during construction (the extension point binds
+        // to the active container), and only on the client.
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            ClientForge.registerConfigScreen();
+        }
     }
 
     public static final DeferredRegister<CreativeModeTab> DEF_REG = DeferredRegister.create(CREATIVE_MODE_TAB, Main.MOD_ID);

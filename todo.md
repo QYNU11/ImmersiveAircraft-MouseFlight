@@ -1,6 +1,6 @@
 # Todo
 
-* Mouse movement
+* ~~Mouse movement~~
 * Separate controls for plane/hovercraft, not just engine
 * Better sounds
 * Drop as item

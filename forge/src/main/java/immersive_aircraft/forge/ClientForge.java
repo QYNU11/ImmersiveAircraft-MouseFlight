@@ -5,12 +5,17 @@ import immersive_aircraft.Main;
 import immersive_aircraft.Renderer;
 import immersive_aircraft.WeaponRendererRegistry;
 import immersive_aircraft.client.KeyBindings;
+import immersive_aircraft.config.Config;
+import immersive_aircraft.config.ConfigScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.resources.ReloadableResourceManager;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
@@ -28,6 +33,27 @@ public final class ClientForge {
     public static void setup(FMLClientSetupEvent event) {
         Renderer.bootstrap();
         WeaponRendererRegistry.bootstrap();
+    }
+
+    /**
+     * Upstream only ships a Fabric {@code ModMenuApi}, so Forge had no config screen entry at
+     * all. This adds one, giving the mod list a Config button.
+     *
+     * <p>Must be called during mod construction: {@code ModLoadingContext.registerExtensionPoint}
+     * resolves the active container, and calling it from {@code FMLClientSetupEvent} would bind
+     * the extension point to the wrong container (it falls back to {@code minecraft}).
+     * Skipped when Cloth Config is absent.
+     */
+    public static void registerConfigScreen() {
+        if (!ModList.get().isLoaded("cloth_config")) {
+            return;
+        }
+        ModLoadingContext.get().registerExtensionPoint(
+                ConfigScreenHandler.ConfigScreenFactory.class,
+                () -> new ConfigScreenHandler.ConfigScreenFactory(
+                        (client, parent) -> ConfigScreen.getScreen(Config.getInstance())
+                )
+        );
     }
 
     @SubscribeEvent

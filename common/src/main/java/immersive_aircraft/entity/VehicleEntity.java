@@ -392,6 +392,36 @@ public abstract class VehicleEntity extends Entity {
         return false;
     }
 
+    /**
+     * Whether this vehicle opts into mouse flight control. Off by default; fixed-wing aircraft
+     * turn it on in {@link AirplaneEntity}.
+     *
+     * <p>Rotorcraft and quadcopters are deliberately excluded: they already steer with the
+     * pilot's head, and stacking a second control law on top would make them spin.
+     *
+     * <p>Add-on vehicles that extend {@link AirplaneEntity} get mouse flight for free; those
+     * extending {@link VehicleEntity} or {@link AircraftEntity} directly keep the original
+     * behaviour untouched.
+     */
+    public boolean supportsMouseControl() {
+        return false;
+    }
+
+    /** Tick at which the mouse flight controller last actually ran (written by AircraftEntity). */
+    protected int lastMouseControlTick = -1000;
+
+    /**
+     * Whether the mouse controller ran within the last two ticks.
+     *
+     * <p>This is a safety net for add-on vehicles: if one overrides {@code updateController()}
+     * without calling {@code super}, the reticle control law never executes. Letting the camera
+     * take over anyway would leave the camera chasing the reticle while the airframe does not
+     * follow. Reporting "not live" here hands both the camera and the keyboard back to vanilla.
+     */
+    public boolean isMouseControlLive() {
+        return tickCount - lastMouseControlTick <= 2;
+    }
+
     @Override
     public void tick() {
         if (tickCount % 10 == 0) {
@@ -541,6 +571,10 @@ public abstract class VehicleEntity extends Entity {
         //controls
         Entity pilot = getPassengers().get(0);
         if (pilot instanceof Player player && player.isLocalPlayer()) {
+            // Keyboard input is always sampled. Mouse flight takes over the attitude in
+            // AircraftEntity#updateController and never consumes these values; sampling them
+            // anyway keeps the keyboard usable for add-on vehicles that bypass
+            // super.updateController(), instead of leaving them completely uncontrollable.
             setInputs(getMovementMultiplier(
                             KeyBindings.left.isDown(),
                             KeyBindings.right.isDown()
