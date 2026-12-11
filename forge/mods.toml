@@ -6,10 +6,10 @@ license = "GPL-3.0-only"
 [[mods]]
 modId = "immersive_aircraft"
 version = "${version}"
-displayName = "Immersive Aircraft"
+displayName = "Immersive Aircraft MouseFlight"
 displayURL = "https://www.curseforge.com/minecraft/mc-mods/immersive-aircraft"
 authors = "Luke100000"
-description = "A bunch of rustic aircraft to travel, transport, and explore!"
+description = "Adds War Thunder–style mouse flight control, an on-screen flight HUD, and an afterburner (WEP) to the existing fixed-wing aircraft."
 logoFile = "icon.png"
 itemIcon = "immersive_aircraft:biplane"
 
