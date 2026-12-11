@@ -34,9 +34,18 @@ of sight, so the aircraft always sits in the centre of the screen while the nose
 behind the reticle.
 
 - **Third person**: the camera chases the reticle, the horizon stays level (no roll applied).
+
+  ![TPP0](images/TPP0.jpg)
+
+  ![TPP0](images/TPP.jpg)
+
 - **First person**: the camera is locked to the nose, close to the War Thunder cockpit view.
+
+- ![FPP0](images/FPP.jpg)
+
 - Keyboard A/D/W/S is **additive** to the mouse, and its authority is deliberately **larger** —
   the keyboard can override the mouse trim.
+  
 - **Complete loops are possible**: the reticle pitch is not clamped (may cause dizziness).
 
 ### 2. War Thunder style flight HUD
@@ -45,6 +54,8 @@ Top-left corner (fixed position), 24 Hz value refresh, JetBrains Mono.
 
 Shows THR (throttle), SPD (indicated airspeed), ALT (altitude / Y coordinate) and RALT (radar
 altitude / height above the ground below).
+
+![HUD](images/HUD.jpg)
 
 ### 3. Afterburner (WEP)
 
