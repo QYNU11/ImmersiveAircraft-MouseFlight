@@ -71,6 +71,7 @@ public abstract class VehicleEntity extends Entity {
     public final ResourceLocation identifier;
 
     private static final EntityDataAccessor<Float> DATA_HEALTH = SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> ROLL = SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.FLOAT);
 
     protected static final EntityDataAccessor<Integer> DAMAGE_WOBBLE_TICKS = SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
     protected static final EntityDataAccessor<Integer> DAMAGE_WOBBLE_SIDE = SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
@@ -112,8 +113,17 @@ public abstract class VehicleEntity extends Entity {
     private int drowning;
     private int inFireDamageCooldown;
 
+    /**
+     * Bank angle. Only the side that flies the aircraft can derive it from the control input, so
+     * every other side reads the value synchronized through {@link #receiveRoll(float)}.
+     */
     public float getRoll() {
-        return roll;
+        return isControlledByLocalInstance() ? roll : entityData.get(ROLL);
+    }
+
+    /** Server side entry point for the bank angle reported by the controlling client. */
+    public void receiveRoll(float value) {
+        entityData.set(ROLL, Mth.clamp(value, -180.0f, 180.0f));
     }
 
     public float getRoll(float tickDelta) {
@@ -201,6 +211,7 @@ public abstract class VehicleEntity extends Entity {
         entityData.define(DAMAGE_WOBBLE_SIDE, 1);
         entityData.define(DAMAGE_WOBBLE_STRENGTH, 0.0f);
         entityData.define(DATA_HEALTH, 1.0f);
+        entityData.define(ROLL, 0.0f);
         entityData.define(BOOST, 0);
     }
 
@@ -443,6 +454,12 @@ public abstract class VehicleEntity extends Entity {
         // pilot
         if (!getPassengers().isEmpty()) {
             tickPilot();
+
+        // An unmanned vehicle cannot bank, and a pilot that dismounted while rolled would
+        // otherwise leave the last reported angle on the server forever.
+        if (!level().isClientSide && getControllingPassenger() == null && entityData.get(ROLL) != 0.0f) {
+            entityData.set(ROLL, 0.0f);
+        }
         }
 
         // wobble

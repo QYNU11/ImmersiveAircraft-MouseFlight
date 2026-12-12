@@ -23,13 +23,19 @@ subprojects {
     repositories {
         maven { url = 'https://maven.parchmentmc.org' }
         maven { url "https://maven.terraformersmc.com/releases/" }
-        maven { url = "https://dvs1.progwml6.com/files/maven/" }
-        maven { url "<https://maven.shedaniel.me/>" }
-        maven { url "<https://maven.architectury.dev/>" }
+        // JEI moved here; the old dvs1.progwml6.com maven no longer serves the API jars.
+        maven { url = "https://maven.blamejared.com" }
+        maven { url = "https://maven.shedaniel.me/" }
+        maven { url = "https://maven.architectury.dev/" }
         maven { url "https://nexus.resourcefulbees.com/repository/maven-public/" }
         maven { url "https://maven.teamresourceful.com/repository/maven-public/" }
         maven { url "https://cursemaven.com" }
         maven { url "https://maven.conczin.net/Artifacts" }
+        // Ad Astra is published on Modrinth; the Terrarium maven intermittently answers 401.
+        maven {
+            url = "https://api.modrinth.com/maven"
+            content { includeGroup "maven.modrinth" }
+        }
     }
 
     dependencies {

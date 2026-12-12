@@ -17,6 +17,7 @@ The Chinese technical write-up (design notes, tuning tables, pitfalls) is in
 | `client/hud/MouseFlightHud.java` | Reticle / CCIP projection and drawing |
 | `client/hud/WtFlightHud.java` | War Thunder style flight HUD |
 | `mixin/client/MouseHandlerMixin.java` | Cancels `MouseHandler#turnPlayer` while mouse flight is active |
+| `network/c2s/RollMessage.java` | Bank angle from the controlling client, so the server and other players see it |
 | `textures/gui/ccip.png` | CCIP marker (MouseFlightUnity, MIT) |
 | `textures/gui/mouse_crosshair.png` | Reticle marker (MouseFlightUnity, MIT) |
 | `font/wt_hud.json`, `font/wt_hud.ttf`, `font/OFL.txt` | HUD font (JetBrains Mono NL, OFL 1.1) |
@@ -244,14 +245,53 @@ protocol — is untouched.
 | v6.9 | Afterburner timing reworked into a "remaining time" model, spool-up removed |
 | v6.10 | Ground thrust fix so a throttle below 100% still accelerates for take-off |
 | v6.11 | Look-direction mode and `mouseFlightStickMode` removed; comments translated; dedicated-server null guard; first-person weapon aiming fixed; ground thrust fix; source normalised to LF |
+| v6.12 | Bank angle synchronized to the server and to other players |
 
 ---
 
-## 9. Known limitations
+## 9. Bank angle synchronisation
+
+Upstream never synced `roll`: it is a plain field, and the input it derives from
+(`pressingInterpolatedX`) is only updated on the side that controls the vehicle. Two consequences:
+
+- **Observers always saw a level aircraft.** The bank only existed on the pilot's own client.
+- **The server always used a roll of zero.** `positionRider` and `BulletWeapon#fire` go through
+  `getVehicleTransform()`, which includes roll, so the server's idea of the rider position and of
+  the muzzle position was off. On the biplane the seat sits at `(0, 0.375, -0.6)` and the wing root
+  guns at `x = ±1.0`; at a 45 degree bank that is a 0.27 block rider offset and a 0.7 block muzzle
+  offset.
+
+Synched entity data cannot fix this on its own: it is **server authoritative**, so a client `set()`
+only changes the local copy and never reaches the server. The bank therefore travels through a
+dedicated C2S packet, the same way the throttle already does (`EnginePowerMessage`):
+
+| Piece | Location |
+|---|---|
+| `RollMessage(vehicleId, roll)` | `network/c2s/RollMessage.java` |
+| Server validation and write | `VehicleEntity#receiveRoll`, guarded by `getControllingPassenger() == player` |
+| Storage | `EntityDataAccessor<Float> ROLL` |
+| Read | `VehicleEntity#getRoll`: local field when this side controls the vehicle, synced value otherwise |
+| Send | `AircraftEntity#tick`, only when the value moved more than 0.5 degrees |
+
+Three details that are easy to get wrong:
+
+1. **`lastSentRoll` starts as `NaN` on purpose**, and the send condition checks `Float.isNaN`
+   explicitly. A plain `abs(bank - lastSentRoll) > 0.5f` is always false against `NaN`, so the first
+   packet would never be sent and a bank that never changes would never be reported.
+2. **The server clears the angle when the pilot leaves.** `RollMessage` is rejected once the player
+   is no longer the controlling passenger, so an aircraft parked while rolled would otherwise keep
+   that angle forever.
+3. **Adding the accessor shifts the entity data indices** of everything defined after it, so client
+   and server must run the same build.
+
+Cost: one packet per tick while the bank changes (0.5 degree threshold), none in steady flight.
+
+---
+
+## 10. Known limitations
 
 | Limitation | Cause |
 |---|---|
-| No roll synchronisation | `roll` has no `EntityDataAccessor` upstream, so observers see a level aircraft |
 | First person cannot look sideways | the camera orientation is the nose; hold the free look key to look around |
 | No CCIP in first person | the nose is the screen centre there, so the marker would duplicate the reticle |
 | CCIP has no ballistic drop | pure geometric projection, same as the reference project |
@@ -259,3 +299,43 @@ protocol — is untouched.
 | Third-person horizon does not roll | `LookRotation` uses world up, matching War Thunder |
 | Afterburner burns on the ground | time is consumed whenever THR > 100, including while taxiing |
 | Afterburner state is client side only | `updateController` runs on the controlling side; the server only sees the synced throttle value |
+
+---
+
+## 11. Build notes
+
+### Dependency sources
+
+Two upstream dependency coordinates stopped working, which breaks a build with a cold cache:
+
+| Dependency | Upstream source | Problem | Now |
+|---|---|---|---|
+| JEI `15.2.0.27` | `dvs1.progwml6.com` | answers 404 | `maven.blamejared.com` |
+| Ad Astra `1.15.18` | Terrarium maven | intermittently answers 401 | `api.modrinth.com/maven`, pinned by version id |
+
+Ad Astra is pinned by **version id** (`MxqFxL9C`) rather than version number because it publishes
+separate fabric and forge entries that share the number `1.15.18`; the version number would resolve
+to whichever entry the maven picks. `ad_astra_version` in `gradle.properties` therefore holds the
+version id, not a readable version string.
+
+Two repository URLs inherited from upstream also carried stray angle brackets
+(`url "<https://maven.shedaniel.me/>"`), which prevents Gradle from resolving through them at all.
+Fixed to plain URLs.
+
+### Continuous integration
+
+`.github/workflows/gradle.yml` builds both loaders on every push and pull request and attaches the
+jars to a GitHub Release when a tag is pushed. It does **not** publish to Modrinth or CurseForge: the
+workflow inherited from upstream targets Immersive Aircraft's own project pages
+(Modrinth `x3HZvrj6`, CurseForge `666014`), which a fork must not write to.
+
+`actions/checkout` uses `fetch-depth: 0` because `build.gradle` derives the version from
+`git tag --points-at HEAD`; a shallow clone has no tags and would build as `-SNAPSHOT`.
+
+### Generated `mods.toml`
+
+`forge/build.gradle` regenerates `src/main/resources/META-INF/mods.toml` from the `forge/mods.toml`
+template on every build. The task used `File.text`, i.e. the platform default charset, which turns
+non-ASCII characters in the description into mojibake on machines whose default is not UTF-8. It now
+reads and writes UTF-8 explicitly. The generated file is tracked by git, so it shows up as modified
+after every build.

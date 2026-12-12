@@ -2,6 +2,8 @@ package immersive_aircraft.entity;
 
 import com.mojang.math.Axis;
 import immersive_aircraft.client.MouseFlight;
+import immersive_aircraft.cobalt.network.NetworkHandler;
+import immersive_aircraft.network.c2s.RollMessage;
 import immersive_aircraft.config.Config;
 import immersive_aircraft.entity.misc.Trail;
 import immersive_aircraft.entity.misc.TrailDescriptor;
@@ -28,6 +30,9 @@ import java.util.List;
 public abstract class AircraftEntity extends EngineVehicle {
     protected double lastY;
     public float inWaterLevel;
+
+    /** Last bank angle reported to the server, to avoid resending an unchanged value. */
+    private float lastSentRoll = Float.NaN;
 
     public AircraftEntity(EntityType<? extends AircraftEntity> entityType, Level world, boolean canExplodeOnCrash) {
         super(entityType, world, canExplodeOnCrash);
@@ -74,14 +79,25 @@ public abstract class AircraftEntity extends EngineVehicle {
 
     @Override
     public void tick() {
-        // rolling interpolation
-        prevRoll = roll;
+        // rolling interpolation (getRoll() so remote vehicles interpolate the synced value)
+        prevRoll = getRoll();
         if (onGround()) {
             setZRot(roll * 0.9f);
         } else if (!mouseFlightActive()) {
             // In mouse flight the controller owns the bank angle; skip this to avoid
             // overwriting it with the keyboard-derived value.
             setZRot(-pressingInterpolatedX.getSmooth() * getProperties().get(VehicleStat.ROLL_FACTOR) * (1.0f - inWaterLevel));
+        }
+
+        // Report the bank angle to the server: only this side can derive it, and everything the
+        // server computes through getVehicleTransform() (rider position, muzzle position) plus
+        // what other players see depends on it. Sent on change only, so a steady turn is silent.
+        if (level().isClientSide && isControlledByLocalInstance()) {
+            float bank = getRoll();
+            if (Float.isNaN(lastSentRoll) || Math.abs(bank - lastSentRoll) > 0.5f) {
+                lastSentRoll = bank;
+                NetworkHandler.sendToServer(new RollMessage(getId(), bank));
+            }
         }
 
         // Fixes broken states
