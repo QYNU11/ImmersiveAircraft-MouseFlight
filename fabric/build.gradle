@@ -69,6 +69,8 @@ remapJar {
     injectAccessWidener = true
     input.set shadowJar.archiveFile
     dependsOn shadowJar
+    // Release naming: IA-MouseFlight-v<version>-<mc version>-fabric.jar
+    archiveFileName = "IA-MouseFlight-v${rootProject.mod_version}-${rootProject.minecraft_version}-${project.name}.jar"
 }
 
 sourcesJar {

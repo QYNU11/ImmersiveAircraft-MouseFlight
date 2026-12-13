@@ -5,11 +5,9 @@ This build is licensed under GPL-3.0-only. Under that license, anyone who
 redistributes the binaries must also make the corresponding source code
 available.
 
-The complete source for this build is included at:
-
-    source/immersive-aircraft-mouseflight-1.20.1-src.zip
-
-It contains everything needed to rebuild both jars:
+The complete source for this build is the single archive in the source/
+directory next to this file. It contains everything needed to rebuild both
+jars:
 
     ./gradlew build
 

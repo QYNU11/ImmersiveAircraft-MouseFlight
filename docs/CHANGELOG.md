@@ -207,6 +207,9 @@ private float wepCooldownSeconds;
 | `showWtFlightHud` | `false` | — | flight HUD |
 | `wepDurationSeconds` | `60` | 5–600 | afterburner duration |
 | `wepCooldownSeconds` | `180` | 0–900 | afterburner cooldown |
+| `keyboardRudderSensitivity` | `1.0` | 0.25–3.0 | keyboard deflection multiplier (yaw, pitch, bank) |
+| `mouseRudderSensitivity` | `1.0` | 0.25–3.0 | reticle controller deflection multiplier |
+| `spdUnit` | `METERS_PER_SECOND` | m/s, m/tick | airspeed unit of the HUD's SPD readout |
 
 Keybinds: `Free look (mouse flight)` = Left Alt, `Open config` = `]`.
 
@@ -246,6 +249,8 @@ protocol — is untouched.
 | v6.10 | Ground thrust fix so a throttle below 100% still accelerates for take-off |
 | v6.11 | Look-direction mode and `mouseFlightStickMode` removed; comments translated; dedicated-server null guard; first-person weapon aiming fixed; ground thrust fix; source normalised to LF |
 | v6.12 | Bank angle synchronized to the server and to other players |
+| v1.0.0-Beta | First tagged release (formerly `1.20.1-MouseFlight`) |
+| v1.1.0-Beta | Keyboard and mouse rudder sensitivity, SPD unit selection, release naming unified |
 
 ---
 
@@ -339,3 +344,28 @@ template on every build. The task used `File.text`, i.e. the platform default ch
 non-ASCII characters in the description into mojibake on machines whose default is not UTF-8. It now
 reads and writes UTF-8 explicitly. The generated file is tracked by git, so it shows up as modified
 after every build.
+
+---
+
+## 12. Release naming
+
+Releases are named **`IA-MouseFlight-v<version>-Beta-<mc version>-<platform>`**, and the mod version
+is that `<version>` (`1.1.0-Beta` at the time of writing):
+
+| Where | Value |
+|---|---|
+| `gradle.properties` | `mod_version=1.1.0-Beta` |
+| jar file | `IA-MouseFlight-v1.1.0-Beta-1.20.1-fabric.jar` / `-1.20.1-forge.jar` |
+| git tag | `IA-MouseFlight-v1.1.0-Beta` |
+| `mods.toml` / `fabric.mod.json` version | `1.1.0-Beta` |
+
+The Minecraft version sits between the release version and the platform because the two branches
+of this fork share one release number: without it, `v1.1.0-Beta-fabric.jar` would name two
+different builds (1.20.1 and 1.21.1) identically.
+
+The version comes from `mod_version` rather than a git tag. Upstream derived it from
+`git tag --points-at HEAD`, which meant a shallow clone (no tags) built as `-SNAPSHOT` and two
+checkouts of the same commit could disagree. The tag is now only a marker on the release commit.
+
+The mod version keeps no `v` prefix: Forge and NeoForge parse it as a Maven version, and a leading
+`v` turns `1.1.0-Beta` into an opaque string that no longer compares correctly in version ranges.
