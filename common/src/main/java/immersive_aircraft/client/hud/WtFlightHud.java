@@ -2,6 +2,7 @@ package immersive_aircraft.client.hud;
 
 import immersive_aircraft.Main;
 import immersive_aircraft.config.Config;
+import immersive_aircraft.config.SpdUnit;
 import immersive_aircraft.entity.EngineVehicle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -11,6 +12,8 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.world.level.levelgen.Heightmap;
+
+import java.util.Locale;
 
 /**
  * War Thunder style flight HUD in the top-left corner.
@@ -24,7 +27,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
  *
  * <ul>
  *   <li><b>THR</b> throttle lever position, from {@code EngineVehicle#getEngineTarget()}.</li>
- *   <li><b>SPD</b> airspeed in km/h: {@code getDeltaMovement().length() * 20 * 3.6}.</li>
+ *   <li><b>SPD</b> airspeed, in the unit chosen by {@code spdUnit}: m/s (default) or m/tick.
+ *       One block is one metre, so m/s is {@code getDeltaMovement().length() * 20}.</li>
  *   <li><b>ALT</b> altitude, the entity Y coordinate.</li>
  *   <li><b>RALT</b> radar altitude = altitude minus the ground height below, clamped at 0.</li>
  * </ul>
@@ -146,7 +150,6 @@ public final class WtFlightHud {
 
         int thr = Math.round(vehicle.getEngineTarget() * 100.0f);
         boolean wep = thr > 100;
-        int spd = (int) Math.round(vehicle.getDeltaMovement().length() * 20.0 * 3.6);
         int alt = (int) Math.round(altSmooth);
         int ralt = (int) Math.round(raltSmooth);
 
@@ -154,7 +157,7 @@ public final class WtFlightHud {
         thrText = value(thr);
         thrColor = wep ? WEP_COLOR : COLOR;
         wepLit = wep;
-        spdText = value(spd);
+        spdText = speed(vehicle.getDeltaMovement().length() * 20.0);
         altText = value(alt);
         raltText = value(ralt);
 
@@ -166,6 +169,19 @@ public final class WtFlightHud {
 
     private static Component value(int v) {
         return Component.literal(Integer.toString(v)).withStyle(STYLE);
+    }
+
+    /**
+     * Airspeed readout in the configured unit.
+     *
+     * <p>m/tick gets two decimals: it is a twentieth of m/s, so a biplane at cruise reads
+     * {@code 0.75}, which an integer would round away to nothing.
+     */
+    private static Component speed(double blocksPerSecond) {
+        if (Config.getInstance().spdUnit == SpdUnit.METERS_PER_TICK) {
+            return Component.literal(String.format(Locale.ROOT, "%.2f", blocksPerSecond / 20.0)).withStyle(STYLE);
+        }
+        return value((int) Math.round(blocksPerSecond));
     }
 
     private static double smooth(double current, double target, double k) {

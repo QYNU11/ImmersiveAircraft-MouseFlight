@@ -2,6 +2,7 @@ package immersive_aircraft.config;
 
 import immersive_aircraft.Main;
 import immersive_aircraft.config.configEntries.BooleanConfigEntry;
+import immersive_aircraft.config.configEntries.EnumConfigEntry;
 import immersive_aircraft.config.configEntries.FloatConfigEntry;
 import immersive_aircraft.config.configEntries.IntegerConfigEntry;
 
@@ -156,6 +157,26 @@ public final class Config extends JsonConfig {
     /** Afterburner cooldown in seconds: the throttle ceiling is forced back to 100% until it ends. */
     @FloatConfigEntry(value = 180.0f, min = 0.0f, max = 900.0f)
     public float wepCooldownSeconds;
+
+    /**
+     * Keyboard control deflection multiplier: scales every turn rate the keyboard produces
+     * (yaw, pitch and the bank that follows the rudder). 1.0 is the upstream feel; raise it to
+     * make the aircraft respond harder to the same key press, lower it for fine trimming.
+     */
+    @FloatConfigEntry(value = 1.0f, min = 0.25f, max = 3.0f)
+    public float keyboardRudderSensitivity;
+
+    /**
+     * Mouse control deflection multiplier: scales the reticle controller's turn rates, i.e. how
+     * hard the aircraft turns while chasing the reticle. Independent of
+     * {@link #mouseFlightSensitivity}, which only moves the reticle further per pixel.
+     */
+    @FloatConfigEntry(value = 1.0f, min = 0.25f, max = 3.0f)
+    public float mouseRudderSensitivity;
+
+    /** Airspeed unit used by the flight HUD's SPD readout. */
+    @EnumConfigEntry(SpdUnit.class)
+    public SpdUnit spdUnit = SpdUnit.METERS_PER_SECOND;
 
     public Map<String, Boolean> canEnter = Map.of(
             "minecraft:player", false,

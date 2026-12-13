@@ -135,6 +135,9 @@ receives the resulting throttle value.
 | `showWtFlightHud` | false | THR / SPD / ALT / RALT block |
 | `wepDurationSeconds` | 60 | afterburner duration |
 | `wepCooldownSeconds` | 180 | afterburner cooldown |
+| `keyboardRudderSensitivity` | 1.0 | keyboard deflection multiplier, 0.25–3.0 (yaw, pitch, bank) |
+| `mouseRudderSensitivity` | 1.0 | reticle controller deflection multiplier, 0.25–3.0 |
+| `spdUnit` | m/s | airspeed unit of the SPD readout: m/s or m/tick |
 
 NeoForge gets a config button in the mod list; Fabric uses the ModMenu entry that upstream already
 ships. `]` opens the same screen on both loaders, and degrades to a chat message when Cloth Config
@@ -198,4 +201,17 @@ result still falls back to `-SNAPSHOT`.
 
 | Version | Notes |
 |---|---|
-| 1.21.1-MouseFlight | First 1.21.1 / NeoForge release: mouse flight, reticle and CCIP, flight HUD, afterburner, bank angle sync |
+| v1.1.0-Beta | First 1.21.1 / NeoForge release (formerly `1.21.1-MouseFlight`): mouse flight, reticle and CCIP, flight HUD, afterburner, bank angle sync |
+| v1.1.3-Beta | Keyboard and mouse rudder sensitivity, SPD unit selection, release naming unified with the 1.20.1 branch |
+
+Releases are named **`IA-MouseFlight-v<version>-Beta-<mc version>-<platform>`**, for example
+`IA-MouseFlight-v1.1.0-Beta-1.21.1-neoforge.jar`; the mod version is the same `<version>`
+(`1.1.0-Beta`) without the `v`, because Forge and NeoForge parse it as a Maven version and a leading
+`v` degrades it to an opaque string that no longer compares inside version ranges.
+
+The Minecraft version is part of the file name because both branches of this fork share one release
+number, so `v1.1.0-Beta-fabric.jar` alone would be ambiguous.
+
+The version comes from `mod_version` in `gradle.properties`. Upstream read
+`git tag --points-at HEAD`, which fell back to `-SNAPSHOT` whenever the tag did not match its own
+`+<mc version>` convention — and silently, so the jar name looked fine while the version did not.

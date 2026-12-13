@@ -86,7 +86,8 @@ public abstract class AircraftEntity extends EngineVehicle {
         } else if (!mouseFlightActive()) {
             // In mouse flight the controller owns the bank angle; skip this to avoid
             // overwriting it with the keyboard-derived value.
-            setZRot(-pressingInterpolatedX.getSmooth() * getProperties().get(VehicleStat.ROLL_FACTOR) * (1.0f - inWaterLevel));
+            setZRot(-pressingInterpolatedX.getSmooth() * Config.getInstance().keyboardRudderSensitivity
+                    * getProperties().get(VehicleStat.ROLL_FACTOR) * (1.0f - inWaterLevel));
         }
 
         // Report the bank angle to the server: only this side can derive it, and everything the
@@ -157,14 +158,22 @@ public abstract class AircraftEntity extends EngineVehicle {
         updateKeyboardController();
     }
 
-    /** Original keyboard control law, unchanged from upstream. */
+    /**
+     * Upstream's keyboard control law, scaled by {@code keyboardRudderSensitivity}.
+     *
+     * <p>That multiplier is the only difference: the rates below are the vehicle's own
+     * {@code YAW_SPEED} and {@code PITCH_SPEED}, so 1.0 reproduces upstream exactly and the
+     * upgrade items keep working on top of it.
+     */
     protected void updateKeyboardController() {
+        float sensitivity = Config.getInstance().keyboardRudderSensitivity;
+
         // left-right
-        setYRot(getYRot() - getProperties().get(VehicleStat.YAW_SPEED) * pressingInterpolatedX.getSmooth());
+        setYRot(getYRot() - getProperties().get(VehicleStat.YAW_SPEED) * sensitivity * pressingInterpolatedX.getSmooth());
 
         // forwards-backwards
         if (!onGround()) {
-            setXRot(getXRot() + getProperties().get(VehicleStat.PITCH_SPEED) * pressingInterpolatedZ.getSmooth());
+            setXRot(getXRot() + getProperties().get(VehicleStat.PITCH_SPEED) * sensitivity * pressingInterpolatedZ.getSmooth());
         }
         setXRot(getXRot() * (1.0f - getProperties().getAdditive(VehicleStat.STABILIZER)));
     }
@@ -222,11 +231,18 @@ public abstract class AircraftEntity extends EngineVehicle {
         float errPitch = Mth.wrapDegrees(MouseFlight.reticlePitch() - getXRot());
         float angleOff = (float) Math.sqrt(errYaw * errYaw + errPitch * errPitch);
 
+        // Deflection sensitivity: the mouse scales the reticle-chasing command, the keyboard
+        // scales its own share. The clamp has to grow with them as well -- keeping the old
+        // ceiling would make any sensitivity above 1 clip and change nothing.
+        float keySensitivity = Config.getInstance().keyboardRudderSensitivity;
+        float mouseSensitivity = Config.getInstance().mouseRudderSensitivity;
+        float authority = Math.max(1.0f, Math.max(keySensitivity, mouseSensitivity));
+
         // Mouse: proportional control with saturation
         float yawCmd = Mth.clamp(errYaw / RETICLE_YAW_FULL_ANGLE, -1.0f, 1.0f);
         float pitchCmd = Mth.clamp(errPitch / RETICLE_PITCH_FULL_ANGLE, -1.0f, 1.0f);
-        float mouseYawRate = yawCmd * yawSpeed * 0.50f;
-        float mousePitchRate = pitchCmd * pitchSpeed * 0.60f;
+        float mouseYawRate = yawCmd * yawSpeed * 0.50f * mouseSensitivity;
+        float mousePitchRate = pitchCmd * pitchSpeed * 0.60f * mouseSensitivity;
 
         // Keyboard: same sign convention as the keyboard control law
         // (A -> X=+1 -> turn left; W -> Z=+1 -> nose down)
@@ -236,11 +252,11 @@ public abstract class AircraftEntity extends EngineVehicle {
         // Keyboard authority is larger than the mouse's (in War Thunder the keyboard rudder can
         // override the mouse trim, while the mouse auto-trim only cancels part of it).
         float yawRate = Mth.clamp(
-                mouseYawRate + keyYaw * yawSpeed,
-                -RETICLE_MAX_YAW_RATE * 2.0f, RETICLE_MAX_YAW_RATE * 2.0f);
+                mouseYawRate + keyYaw * yawSpeed * keySensitivity,
+                -RETICLE_MAX_YAW_RATE * 2.0f * authority, RETICLE_MAX_YAW_RATE * 2.0f * authority);
         float pitchRate = Mth.clamp(
-                mousePitchRate + keyPitch * pitchSpeed,
-                -RETICLE_MAX_PITCH_RATE * 2.0f, RETICLE_MAX_PITCH_RATE * 2.0f);
+                mousePitchRate + keyPitch * pitchSpeed * keySensitivity,
+                -RETICLE_MAX_PITCH_RATE * 2.0f * authority, RETICLE_MAX_PITCH_RATE * 2.0f * authority);
 
         setYRot(getYRot() + yawRate);
         // No pitch clamp: complete loops are allowed. VehicleEntity#setXRot wraps the result

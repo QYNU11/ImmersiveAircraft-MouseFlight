@@ -79,6 +79,11 @@ jar {
     }
 }
 
+// Release naming: IA-MouseFlight-v<version>-<mc version>-fabric.jar
+tasks.named("remapJar") {
+    archiveFileName = "IA-MouseFlight-v${rootProject.mod_version}-${rootProject.minecraft_version}-${project.name}.jar"
+}
+
 publishing {
     publications {
         mavenFabric(MavenPublication) {
