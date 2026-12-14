@@ -50,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          for loader in fabric forge; do
+          for loader in fabric neoforge; do
             # Exclude the remapped shadow jars and the sources jars; keep the main one.
             jar=$(find "$loader/build/libs" -maxdepth 1 -name '*.jar' \
                   ! -name '*-sources*' ! -name '*-shadow*' ! -name '*-dev*' | head -n 1)
