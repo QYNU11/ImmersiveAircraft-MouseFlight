@@ -210,6 +210,7 @@ private float wepCooldownSeconds;
 | `keyboardRudderSensitivity` | `1.0` | 0.25–3.0 | keyboard deflection multiplier (yaw, pitch, bank) |
 | `mouseRudderSensitivity` | `1.0` | 0.25–3.0 | reticle controller deflection multiplier |
 | `spdUnit` | `METERS_PER_SECOND` | m/s, m/tick | airspeed unit of the HUD's SPD readout |
+| `mouseFlightShooting` | `false` | — | LMB/RMB fire weapon slots 1/2 (only shown when Warfare Wings is installed) |
 
 Keybinds: `Free look (mouse flight)` = Left Alt, `Open config` = `]`.
 
@@ -349,23 +350,65 @@ after every build.
 
 ## 12. Release naming
 
-Releases are named **`IA-MouseFlight-v<version>-Beta-<mc version>-<platform>`**, and the mod version
-is that `<version>` (`1.1.0-Beta` at the time of writing):
+Releases are named **`IA-MouseFlight-v<version>-Beta-<mc version>-<platform>`**:
 
 | Where | Value |
 |---|---|
-| `gradle.properties` | `mod_version=1.1.0-Beta` |
-| jar file | `IA-MouseFlight-v1.1.0-Beta-1.20.1-fabric.jar` / `-1.20.1-forge.jar` |
-| git tag | `IA-MouseFlight-v1.1.0-Beta` |
-| `mods.toml` / `fabric.mod.json` version | `1.1.0-Beta` |
+| fork release (`gradle.properties`) | `mod_version=1.2.3-Beta` |
+| jar file | `IA-MouseFlight-v1.2.3-Beta-1.20.1-fabric.jar` / `-1.20.1-forge.jar` |
+| git tag | `IA-MouseFlight-v1.2.3-Beta` |
+| `mods.toml` / `fabric.mod.json` version | `1.5.0+1.2.3-Beta` |
+
+**The mod reports `<upstream>+<fork release>`**, built from `upstream_version` and `mod_version`.
+The `+` is load-bearing: Forge and NeoForge use Maven versioning, where a `-` suffix is a
+pre-release (`1.5.0-1.1.3 < 1.5.0`) and an add-on's `>=1.5.0` would reject it; Fabric uses semver,
+which ignores build metadata (`1.5.0+1.1.3 == 1.5.0`). Measured with maven-artifact 3.8.5 / 3.9.1
+and fabric-loader 0.18.1:
+
+| reported version | Maven `[1.5.0,)` | Fabric `>=1.5.0` |
+|---|---|---|
+| `1.5.0-1.1.3` | yes | **no** (pre-release) |
+| `1.5.0+1.1.3` | yes | yes |
 
 The Minecraft version sits between the release version and the platform because the two branches
-of this fork share one release number: without it, `v1.1.0-Beta-fabric.jar` would name two
+of this fork share one release number: without it, `v1.2.3-Beta-fabric.jar` would name two
 different builds (1.20.1 and 1.21.1) identically.
 
-The version comes from `mod_version` rather than a git tag. Upstream derived it from
-`git tag --points-at HEAD`, which meant a shallow clone (no tags) built as `-SNAPSHOT` and two
-checkouts of the same commit could disagree. The tag is now only a marker on the release commit.
+Both properties live in `gradle.properties` rather than being derived from a git tag: upstream's
+`git tag --points-at HEAD` meant a shallow clone (no tags) built as `-SNAPSHOT` and two checkouts
+of the same commit could disagree. The tag is now only a marker on the release commit.
 
-The mod version keeps no `v` prefix: Forge and NeoForge parse it as a Maven version, and a leading
-`v` turns `1.1.0-Beta` into an opaque string that no longer compares correctly in version ranges.
+---
+
+## 13. Mouse shooting
+
+An optional mode for fixed-wing mouse flight, meant for add-on vehicles with two weapon slots
+(Warfare Wings). Off by default and hidden from the config screen unless `warfare_wings` is loaded,
+so a vanilla install is unaffected.
+
+| Input | Action |
+|---|---|
+| LMB (`firePrimary`) | fires the **first** weapon slot (every mount in it) |
+| RMB (`fireSecondary`) | fires the **second** weapon slot |
+| toggle key (default **V**) | toggles between mouse flight and mouse flight + shooting |
+
+Details worth knowing:
+
+- **Slots are ordinals over the sorted slot indices.** A vehicle's weapon slot indices are its
+  absolute inventory slot indices (the biplane's only weapon slot is index 1, the warship's are 3
+  and 8), so the ordinal is applied to the sorted list — the same order the GUI lists them in.
+  `clientFireWeaponSlot(entity, ordinal)` fires every weapon in that slot whose operator is the
+  player, passing the position inside the mount list to `clientFire`, because the server resolves
+  the weapon as `getWeapons().get(slot).get(index)`.
+- **Gating.** Shooting mode is only active when the config option is on, Warfare Wings is loaded,
+  and mouse flight is actually in charge (`MouseFlight.cameraOverridden`). Landing, dismounting or
+  switching to the keyboard drops back to flight mode. When the mode is unavailable the old
+  behaviour is untouched: the `use` key fires every weapon at once.
+- **Binding ids are new** (`toggle_shooting`, `fire_slot_1`, `fire_slot_2`). The old `use` id and
+  the fallback mappings could already be saved in `options.txt` as RMB or as
+  `key.keyboard.unknown`, which overrides any new default and leaves the key looking unbound. All
+  three now have explicit defaults (V, LMB, RMB) in both the custom and the fallback key system.
+- **Vanilla LMB/RMB are suppressed while shooting.** A `Minecraft` mixin cancels `startAttack`,
+  `startUseItem` and `continueAttack` while shooting mode is on, so the clicks only fire the
+  weapon slots instead of also attacking or using the held item.
+- **Toggling shows an action-bar hint** above the hotbar (`鼠标射击：开 / 关`).

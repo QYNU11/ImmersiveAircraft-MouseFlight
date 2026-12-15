@@ -1,5 +1,6 @@
 package immersive_aircraft.config;
 
+import immersive_aircraft.CompatUtil;
 import immersive_aircraft.Main;
 import immersive_aircraft.config.configEntries.BooleanConfigEntry;
 import immersive_aircraft.config.configEntries.EnumConfigEntry;
@@ -28,6 +29,12 @@ public class ConfigScreen {
         for (Field field : Config.class.getDeclaredFields()) {
             for (Annotation annotation : field.getAnnotations()) {
                 try {
+                    // Mouse shooting only exists for Warfare Wings' weapon slots, so keep the
+                    // option out of the screen entirely when that mod is not installed.
+                    if (field.getName().equals("mouseFlightShooting") && !CompatUtil.isModLoaded("warfare_wings")) {
+                        continue;
+                    }
+
                     String key = "option." + Main.MOD_ID + "." + field.getName();
                     if (annotation instanceof IntegerConfigEntry entry) {
                         general.addEntry(entryBuilder.startIntField(Component.translatable(key), field.getInt(config))

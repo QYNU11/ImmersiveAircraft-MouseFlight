@@ -16,6 +16,7 @@ public class KeyBindings {
 
     public static final KeyMapping left, right, forward, backward, up, down, pull, push;
     public static final KeyMapping dismount, boost, use;
+    public static final KeyMapping firePrimary, fireSecondary;
     public static final KeyMapping mouseFlightFreeLook;
     public static final KeyMapping openConfig;
 
@@ -30,7 +31,12 @@ public class KeyBindings {
             pull = newMultiKey("multi_control_pull", GLFW.GLFW_KEY_S);
             push = newMultiKey("multi_control_push", GLFW.GLFW_KEY_W);
 
-            use = newMultiKey("multi_use", GLFW.GLFW_MOUSE_BUTTON_2, InputConstants.Type.MOUSE);
+            // New binding ids: the old "use" key may already be saved in options.txt as the old
+            // default (RMB / unknown), which would override any new default and leave the key
+            // looking unbound.
+            use = newMultiKey("multi_toggle_shooting", GLFW.GLFW_KEY_V);
+            firePrimary = newMultiKey("multi_fire_slot_1", GLFW.GLFW_MOUSE_BUTTON_1, InputConstants.Type.MOUSE);
+            fireSecondary = newMultiKey("multi_fire_slot_2", GLFW.GLFW_MOUSE_BUTTON_2, InputConstants.Type.MOUSE);
         } else {
             Minecraft client = Minecraft.getInstance();
 
@@ -43,7 +49,12 @@ public class KeyBindings {
             pull = newFallbackKey("fallback_control_pull", () -> client.options.keyDown);
             push = newFallbackKey("fallback_control_push", () -> client.options.keyUp);
 
-            use = newFallbackKey("fallback_use", () -> client.options.keyUse);
+            // Plain keys with explicit defaults. The previous fallback mappings used
+            // InputConstants.UNKNOWN as their default, which shows as "not bound" in the controls
+            // screen and gets written to options.txt as key.keyboard.unknown.
+            use = newKey("fallback_toggle_shooting", GLFW.GLFW_KEY_V);
+            firePrimary = newMouseKey("fallback_fire_slot_1", GLFW.GLFW_MOUSE_BUTTON_1);
+            fireSecondary = newMouseKey("fallback_fire_slot_2", GLFW.GLFW_MOUSE_BUTTON_2);
         }
 
         dismount = newKey("dismount", GLFW.GLFW_KEY_R);
@@ -67,6 +78,17 @@ public class KeyBindings {
         KeyMapping key = new KeyMapping(
                 "key.immersive_aircraft." + name,
                 InputConstants.Type.KEYSYM,
+                code,
+                "itemGroup.immersive_aircraft.immersive_aircraft_tab"
+        );
+        list.add(key);
+        return key;
+    }
+
+    private static KeyMapping newMouseKey(String name, int code) {
+        KeyMapping key = new KeyMapping(
+                "key.immersive_aircraft." + name,
+                InputConstants.Type.MOUSE,
                 code,
                 "itemGroup.immersive_aircraft.immersive_aircraft_tab"
         );

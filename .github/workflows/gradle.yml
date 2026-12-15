@@ -27,8 +27,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # build.gradle derives the version from `git tag --points-at HEAD`, so the tags
-          # have to be present. A shallow clone has none and would build as -SNAPSHOT.
+          # The version comes from mod_version in gradle.properties, so no tag history is
+          # needed; the tag only names the release.
           fetch-depth: 0
 
       - name: Set up JDK 17
@@ -59,8 +59,9 @@ jobs:
               ls -l "$loader/build/libs"
               exit 1
             fi
-            cp "$jar" "dist/immersive-aircraft-mouseflight-${loader}.jar"
-            echo "dist/immersive-aircraft-mouseflight-${loader}.jar  <-  $jar"
+            # Keep the artefact's own name: IA-MouseFlight-v<version>-1.20.1-<loader>.jar
+            cp "$jar" "dist/"
+            echo "dist/$(basename "$jar")  <-  $jar"
           done
           ls -lh dist
 

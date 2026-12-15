@@ -48,11 +48,12 @@ subprojects {
 }
 
 
-// The release version comes from gradle.properties, so a build does not depend on git tags
-// being present (a shallow clone has none) and two checkouts of the same commit always
-// produce the same version. Releases are tagged "ImmersiveAircraft-MouseFlight-v<mod_version>".
+// The mod reports "<upstream>+<fork release>" (e.g. 1.5.0+1.1.3-Beta). The '+' matters: Forge and
+// NeoForge use Maven versioning, where a '-' suffix is a pre-release (1.5.0-1.1.3 < 1.5.0) and
+// Fabric uses semver, which ignores build metadata (1.5.0+1.1.3 == 1.5.0). With '+' the version
+// satisfies an add-on's ">=1.5.0" on all three loaders while still identifying the fork build.
 def getAppVersion = { ->
-    return rootProject.mod_version
+    return "${rootProject.upstream_version}+${rootProject.mod_version}"
 } as Object
 
 
