@@ -15,7 +15,7 @@
     "client.ClientPlayNetworkHandlerMixin", "client.ControllableHintsMixin", "client.EntityRenderDispatcherMixin",
     "client.GameRendererAccessorMixin", "client.GuiMixin", "client.HumanoidModelMixin",
     "client.KeyboardHandlerMixin", "client.KeyMappingAccessorMixin", "client.KeyMappingMixin",
-    "client.LivingEntityRendererMixin", "client.MidnightControlsHintsMixin", "client.MouseHandlerMixin",
+    "client.LivingEntityRendererMixin", "client.MidnightControlsHintsMixin", "client.MinecraftMixin", "client.MouseHandlerMixin",
     "client.PlayerEntityRendererMixin"
   ]
 }

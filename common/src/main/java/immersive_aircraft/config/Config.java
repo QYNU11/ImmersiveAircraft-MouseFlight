@@ -174,6 +174,14 @@ public final class Config extends JsonConfig {
     @FloatConfigEntry(value = 1.0f, min = 0.25f, max = 3.0f)
     public float mouseRudderSensitivity;
 
+    /**
+     * Mouse shooting: LMB fires the first weapon slot, RMB the second, and the fire key toggles
+     * between mouse flight and mouse flight + shooting. Only useful with Warfare Wings installed;
+     * the option is hidden from the config screen when that mod is absent.
+     */
+    @BooleanConfigEntry(false)
+    public boolean mouseFlightShooting;
+
     /** Airspeed unit used by the flight HUD's SPD readout. */
     @EnumConfigEntry(SpdUnit.class)
     public SpdUnit spdUnit = SpdUnit.METERS_PER_SECOND;

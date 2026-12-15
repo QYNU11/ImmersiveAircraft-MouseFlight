@@ -18,6 +18,17 @@ import net.minecraft.world.InteractionHand;
 public class ClientMain {
     private static int activeTicks;
 
+    /** Whether mouse flight is currently in the shooting half of the mode toggle. */
+    private static boolean mouseShooting;
+
+    /**
+     * Whether mouse shooting is active right now. Read by the client mixin that suppresses the
+     * vanilla attack/use actions while LMB and RMB are firing weapon slots.
+     */
+    public static boolean isMouseShooting() {
+        return mouseShooting;
+    }
+
     protected static boolean consumeClick(KeyMapping keyMapping) {
         boolean clicked = false;
         while (keyMapping.consumeClick()) {
@@ -122,11 +133,46 @@ public class ClientMain {
             // Fire weapons when in a vehicle
             activeTicks++;
 
-            if (activeTicks > 20 && AircraftInput.strength(KeyBindings.use) > 0.5f && client.player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty()) {
-                vehicle.clientFireWeapons(client.player);
+            // Mouse shooting: LMB fires the first weapon slot and RMB the second, while the old
+            // fire key toggles between plain mouse flight and mouse flight + shooting. Gated on
+            // the config option, Warfare Wings being installed and mouse flight actually being in
+            // charge; otherwise the original single-key salvo stays in place.
+            boolean canShoot = Config.getInstance().mouseFlightShooting
+                    && CompatUtil.isModLoaded("warfare_wings")
+                    && MouseFlight.cameraOverridden(vehicle);
+
+            if (!canShoot) {
+                mouseShooting = false;
+            }
+
+            if (activeTicks > 20 && client.player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty()) {
+                if (canShoot) {
+                    if (consumeClick(KeyBindings.use)) {
+                        mouseShooting = !mouseShooting;
+                        client.player.displayClientMessage(Component.translatable(mouseShooting
+                                ? "immersive_aircraft.mouse_shooting_enabled"
+                                : "immersive_aircraft.mouse_shooting_disabled"), true);
+                    }
+                    if (mouseShooting) {
+                        if (AircraftInput.strength(KeyBindings.firePrimary) > 0.5f) {
+                            vehicle.clientFireWeaponSlot(client.player, 0);
+                        }
+                        if (AircraftInput.strength(KeyBindings.fireSecondary) > 0.5f) {
+                            vehicle.clientFireWeaponSlot(client.player, 1);
+                        }
+                    }
+                } else {
+                    // Drain queued clicks so a press made while the toggle is unavailable does not
+                    // fire it later.
+                    consumeClick(KeyBindings.use);
+                    if (AircraftInput.strength(KeyBindings.use) > 0.5f) {
+                        vehicle.clientFireWeapons(client.player);
+                    }
+                }
             }
         } else {
             activeTicks = 0;
+            mouseShooting = false;
         }
     }
 }

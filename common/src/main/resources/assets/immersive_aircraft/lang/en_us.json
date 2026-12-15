@@ -11,7 +11,7 @@
   "key.immersive_aircraft.multi_control_throttle_down": "Throttle down",
   "key.immersive_aircraft.multi_control_pull": "Pull",
   "key.immersive_aircraft.multi_control_push": "Push",
-  "key.immersive_aircraft.multi_use": "Use weapon",
+  "key.immersive_aircraft.multi_toggle_shooting": "Toggle mouse shooting (fire when off)",
 
   "key.immersive_aircraft.fallback_control_left": "Left",
   "key.immersive_aircraft.fallback_control_right": "Right",
@@ -23,7 +23,11 @@
   "key.immersive_aircraft.fallback_control_throttle_down": "Throttle down",
   "key.immersive_aircraft.fallback_control_pull": "Pull",
   "key.immersive_aircraft.fallback_control_push": "Push",
-  "key.immersive_aircraft.fallback_use": "Use weapon",
+  "key.immersive_aircraft.fallback_toggle_shooting": "Toggle mouse shooting (fire when off)",
+  "key.immersive_aircraft.multi_fire_slot_1": "Fire weapon slot 1 (LMB)",
+  "key.immersive_aircraft.multi_fire_slot_2": "Fire weapon slot 2 (RMB)",
+  "key.immersive_aircraft.fallback_fire_slot_1": "Fire weapon slot 1 (LMB)",
+  "key.immersive_aircraft.fallback_fire_slot_2": "Fire weapon slot 2 (RMB)",
 
   "key.immersive_aircraft.dismount": "Dismount",
   "key.immersive_aircraft.boost": "Boost",
@@ -139,6 +143,7 @@
   "option.immersive_aircraft.mouseFlightSensitivity": "Mouse flight sensitivity.",
   "option.immersive_aircraft.mouseFlightInvertPitch": "Invert mouse pitch while flying.",
   "option.immersive_aircraft.mouseFlightAssist": "Auto-level assist: wings level once the reticle is on the nose.",
+  "option.immersive_aircraft.mouseFlightShooting": "Mouse shooting: LMB fires weapon slot 1 and RMB slot 2; the fire key toggles it during mouse flight.",
   "option.immersive_aircraft.mouseFlightCameraDistance": "Third person camera distance multiplier in mouse flight.",
   "option.immersive_aircraft.mouseFlightCameraSmoothing": "How quickly the camera chases the reticle (higher = snappier).",
   "option.immersive_aircraft.showWtFlightHud": "War Thunder style flight HUD in the top-left: throttle, speed, altitude, radar altitude.",
@@ -148,6 +153,8 @@
   "option.immersive_aircraft.mouseRudderSensitivity": "Mouse rudder sensitivity: how hard the aircraft turns while chasing the reticle.",
   "option.immersive_aircraft.spdUnit": "Airspeed unit of the flight HUD's SPD readout: m/s or m/tick.",
   "immersive_aircraft.config_unavailable": "Cloth Config is not installed, edit config/immersive_aircraft.json instead.",
+  "immersive_aircraft.mouse_shooting_enabled": "Mouse shooting: ON",
+  "immersive_aircraft.mouse_shooting_disabled": "Mouse shooting: OFF",
 
   "immersive_aircraft.tooltip.no_target": "Needs to be assembled on the floor!",
   "immersive_aircraft.tooltip.no_space": "Not enough space!",

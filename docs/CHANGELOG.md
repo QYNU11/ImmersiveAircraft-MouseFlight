@@ -138,6 +138,7 @@ receives the resulting throttle value.
 | `keyboardRudderSensitivity` | 1.0 | keyboard deflection multiplier, 0.25–3.0 (yaw, pitch, bank) |
 | `mouseRudderSensitivity` | 1.0 | reticle controller deflection multiplier, 0.25–3.0 |
 | `spdUnit` | m/s | airspeed unit of the SPD readout: m/s or m/tick |
+| `mouseFlightShooting` | false | LMB/RMB fire weapon slots 1/2; only shown with Warfare Wings installed |
 
 NeoForge gets a config button in the mod list; Fabric uses the ModMenu entry that upstream already
 ships. `]` opens the same screen on both loaders, and degrades to a chat message when Cloth Config
@@ -174,11 +175,51 @@ loom {
 
 NeoForge does not need one: it runs on official mappings, so the annotations are already correct.
 
-### Version comes from the tag
+### Version comes from gradle.properties
 
-`getAppVersion()` only accepted tags ending in `+<mc version>`, which silently fell back to
-`-SNAPSHOT` for this fork's `1.21.1-MouseFlight` tag. Any tag is now used verbatim, and an empty
-result still falls back to `-SNAPSHOT`.
+Upstream read `git tag --points-at HEAD` and only accepted tags ending in `+<mc version>`, so this
+fork's own tags silently produced `-SNAPSHOT`. Two properties now cover it:
+
+```properties
+upstream_version=1.7.0   # what add-ons compare against
+mod_version=1.2.3-Beta   # fork release: artefact name, git tag, and build metadata
+```
+
+The mod reports `<upstream>+<fork release>` (here `1.7.0+1.2.3-Beta`), so add-ons with a dependency
+range on `immersive_aircraft` keep accepting the fork while the suffix identifies the build. The
+`+` is load-bearing: Maven treats a `-` suffix as a pre-release (`1.7.0-1.1.3 < 1.7.0`) and Fabric's
+semver ignores build metadata (`1.7.0+1.1.3 == 1.7.0`); measured against maven-artifact 3.9.1 and
+fabric-loader 0.18.1, `1.7.0-1.1.3` fails Fabric's `>=1.7.0` while `1.7.0+1.1.3` passes both.
+
+### Dependency sources
+
+Ad Astra is compile-only (`VehicleEntity#getGravity` calls `GravityApi`). The Terrarium maven
+(`nexus.resourcefulbees.com`, `maven.teamresourceful.com`) intermittently answers **401**, which
+breaks a cold build, so both modules pull from the Modrinth maven instead, pinned by version id:
+
+| Module | Property | Id |
+|---|---|---|
+| fabric | `ad_astra_fabric` | `MxqFxL9C` (intermediary names, remapped by Loom) |
+| neoforge | `ad_astra_forge` | `WUGYX9Me` (official names, used as-is) |
+
+Two ids are required because the two jars are mapped differently: the fabric build carries
+`class_1937` and can only go through Loom's remapper, while the forge build is already in official
+names. Using the fabric jar on the NeoForge classpath fails with `cannot access class_1937`.
+
+### Continuous integration
+
+`.github/workflows/gradle.yml` inherited from upstream had three problems:
+
+- a job named `maven` ran `./gradlew publish` against `maven.conczin.net` with
+  `secrets.MAVEN_USERNAME` / `MAVEN_TOKEN`. Those belong to upstream's artefact repository, so in a
+  fork they are empty and every push failed with **401 Unauthorized**;
+- mc-publish targeted Modrinth `x3HZvrj6` / CurseForge `666014`, which are Immersive Aircraft's own
+  project pages;
+- the build job was gated on `refs/tags/`, so ordinary pushes compiled nothing at all.
+
+It now builds both loaders on every push and pull request, uploads the jars as a workflow artefact,
+and attaches them to a GitHub Release when a tag is pushed. The Modrinth / CurseForge step is
+commented out at the bottom of the file, with a note to create your own project pages first.
 
 ---
 
@@ -201,17 +242,45 @@ result still falls back to `-SNAPSHOT`.
 
 | Version | Notes |
 |---|---|
-| v1.1.0-Beta | First 1.21.1 / NeoForge release (formerly `1.21.1-MouseFlight`): mouse flight, reticle and CCIP, flight HUD, afterburner, bank angle sync |
-| v1.1.3-Beta | Keyboard and mouse rudder sensitivity, SPD unit selection, release naming unified with the 1.20.1 branch |
+| v1.0.0-Beta | First 1.21.1 / NeoForge release (formerly `1.21.1-MouseFlight`): mouse flight, reticle and CCIP, flight HUD, afterburner, bank angle sync |
+| v1.1.0-Beta | Keyboard and mouse rudder sensitivity, SPD unit selection, release naming unified with the 1.20.1 branch |
 
-Releases are named **`IA-MouseFlight-v<version>-Beta-<mc version>-<platform>`**, for example
-`IA-MouseFlight-v1.1.0-Beta-1.21.1-neoforge.jar`; the mod version is the same `<version>`
-(`1.1.0-Beta`) without the `v`, because Forge and NeoForge parse it as a Maven version and a leading
-`v` degrades it to an opaque string that no longer compares inside version ranges.
+Releases are named **`IA-MouseFlight-v<mod_version>-<mc version>-<platform>`**, for example
+`IA-MouseFlight-v1.2.3-Beta-1.21.1-neoforge.jar`. The mod itself reports
+`1.7.0+1.2.3-Beta`, so add-ons declaring a dependency range on `immersive_aircraft` keep accepting
+the fork.
 
 The Minecraft version is part of the file name because both branches of this fork share one release
-number, so `v1.1.0-Beta-fabric.jar` alone would be ambiguous.
+number, so `v1.2.3-Beta-fabric.jar` alone would be ambiguous.
 
-The version comes from `mod_version` in `gradle.properties`. Upstream read
-`git tag --points-at HEAD`, which fell back to `-SNAPSHOT` whenever the tag did not match its own
-`+<mc version>` convention — and silently, so the jar name looked fine while the version did not.
+Both values come from `gradle.properties`. Upstream read `git tag --points-at HEAD`, which fell back
+to `-SNAPSHOT` whenever the tag did not match its own `+<mc version>` convention — and silently, so
+the jar name looked fine while the version did not.
+
+---
+
+## 11. Mouse shooting
+
+Optional mode for fixed-wing mouse flight, for add-on vehicles with two weapon slots (Warfare
+Wings). Off by default, and the config entry is only added to the screen when `warfare_wings` is
+loaded; the runtime check in `ClientMain` repeats the mod test so a stale config file cannot turn
+it on without the mod.
+
+| Input | Action |
+|---|---|
+| LMB (`firePrimary`) | fires the first weapon slot (all mounts) |
+| RMB (`fireSecondary`) | fires the second weapon slot |
+| toggle key (default V) | toggles mouse flight / mouse flight + shooting |
+
+`InventoryVehicleEntity#clientFireWeaponSlot(entity, ordinal)` sorts the slot indices and fires
+every weapon of that slot operated by the player. The ordinal is an index into the sorted list, not
+the raw slot index. Shooting mode is reset whenever mouse flight is not in charge; with the mode
+unavailable the old single-key salvo on `use` stays in place.
+
+Binding ids are new (`toggle_shooting`, `fire_slot_1`, `fire_slot_2`) and all three carry explicit
+defaults (V, LMB, RMB): the old ids could already be saved in `options.txt` as RMB or
+`key.keyboard.unknown`, which overrides a new default and leaves the key looking unbound.
+
+While shooting mode is on, a `Minecraft` mixin cancels `startAttack`, `startUseItem` and
+`continueAttack`, so LMB/RMB only fire the weapon slots and no longer attack or use the held item.
+Toggling prints an action-bar hint above the hotbar (`鼠标射击：开 / 关`).

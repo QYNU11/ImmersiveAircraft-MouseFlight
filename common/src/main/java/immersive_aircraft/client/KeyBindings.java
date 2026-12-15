@@ -21,6 +21,7 @@ public class KeyBindings {
 
     public static final KeyMapping left, right, forward, backward, up, down, throttleUp, throttleDown, pull, push;
     public static final KeyMapping dismount, boost, use, freeLook, openConfig;
+    public static final KeyMapping firePrimary, fireSecondary;
 
     static {
         Minecraft client = Minecraft.getInstance();
@@ -34,7 +35,13 @@ public class KeyBindings {
         throttleDown = newControlKey("control_throttle_down", GLFW.GLFW_KEY_LEFT_SHIFT, () -> client.options.keyShift);
         pull = newControlKey("control_pull", GLFW.GLFW_KEY_S, () -> client.options.keyDown);
         push = newControlKey("control_push", GLFW.GLFW_KEY_W, () -> client.options.keyUp);
-        use = newControlKey("use", GLFW.GLFW_MOUSE_BUTTON_2, InputConstants.Type.MOUSE, () -> client.options.keyUse);
+        // New binding ids and explicit defaults. The old "use" key may already be saved in
+        // options.txt as the previous default (RMB / unknown), which would override any new
+        // default, and the fallback mappings used InputConstants.UNKNOWN as their default, which
+        // shows as "not bound" in the controls screen.
+        use = newFixedKey("toggle_shooting", GLFW.GLFW_KEY_V, InputConstants.Type.KEYSYM);
+        firePrimary = newFixedKey("fire_slot_1", GLFW.GLFW_MOUSE_BUTTON_1, InputConstants.Type.MOUSE);
+        fireSecondary = newFixedKey("fire_slot_2", GLFW.GLFW_MOUSE_BUTTON_2, InputConstants.Type.MOUSE);
 
         dismount = newKey("dismount", GLFW.GLFW_KEY_R);
         boost = newKey("boost", GLFW.GLFW_KEY_B);
@@ -52,6 +59,21 @@ public class KeyBindings {
         KeyMapping key = useMultiKeys
                 ? new MultiKeyMapping(translationKey, type, defaultKey, fallback, category)
                 : new FallbackKeyMapping(translationKey, InputConstants.Type.KEYSYM, fallback, category);
+        list.add(key);
+        return key;
+    }
+
+    /**
+     * Like {@link #newControlKey} but with a fixed default key instead of a vanilla fallback.
+     * Multi-key mode still gets a {@code MultiKeyMapping} so the key can be rebound in the custom
+     * key-binding screen.
+     */
+    private static KeyMapping newFixedKey(String name, int defaultKey, InputConstants.Type type) {
+        String translationKey = "key.immersive_aircraft." + (useMultiKeys ? "multi_" : "fallback_") + name;
+        String category = "itemGroup.immersive_aircraft.immersive_aircraft_tab";
+        KeyMapping key = useMultiKeys
+                ? new MultiKeyMapping(translationKey, type, defaultKey, () -> null, category)
+                : new KeyMapping(translationKey, type, defaultKey, category);
         list.add(key);
         return key;
     }
