@@ -83,6 +83,30 @@ throttle can rest on any value.
 **Note**: the fine throttle is always active, regardless of the mouse flight switch. It is the
 only default behaviour that differs from upstream with mouse flight off.
 
+### **6. Mouse shooting (all aircraft, up to 4 weapon slots)**
+
+`mouseFlightShooting` (default false) enables LMB/RMB for weapon slots 1/2 and two optional keys
+(`fire_slot_3`/`fire_slot_4`, unbound by default) for slots 3/4. Toggle with V (default). The
+preference is kept across landing and re-announced after lift-off.
+
+### **7. Better collision (default true)**
+
+Aircraft plow through living entities and deal speed-based ram damage (`12v-3` up to 4 blocks/tick,
+`15v-3` above) with a 10% speed loss per impact, using a swept hit test and a "kinetic energy"
+death message.
+
+### **8. Better damage particles (default true)**
+
+Tiered layered smoke/flame emitted every tick from three points along the fuselage, modelled after
+upstream engine smoke.
+
+### **9. Unpowered glide (default true)**
+
+When thrust is near zero, fixed-wing aircraft glide like an elytra (lift cancels most gravity in
+level flight, diving trades altitude for speed) until airspeed drops below stall speed.
+
+
+
 ---
 
 ## Relationship to upstream
