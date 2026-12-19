@@ -277,19 +277,24 @@ public abstract class AircraftEntity extends EngineVehicle {
     protected void updateVelocity() {
         // get the direction
         Vector3f direction = getForwardDirection();
-
-        // glide
         float diff = (float) (lastY - getY());
-        if (lastY != 0.0 && getProperties().get(VehicleStat.GLIDE_FACTOR) > 0 && diff != 0.0) {
-            setDeltaMovement(getDeltaMovement().add(toVec3d(direction).scale(getGlideAcceleration(toVec3d(direction), diff))));
+
+        if (isGliding()) {
+            // Unpowered glide branch (see AirplaneEntity): replaces the powered flight model.
+            updateGlideVelocity(toVec3d(direction));
+        } else {
+            // glide
+            if (lastY != 0.0 && getProperties().get(VehicleStat.GLIDE_FACTOR) > 0 && diff != 0.0) {
+                setDeltaMovement(getDeltaMovement().add(toVec3d(direction).scale(getGlideAcceleration(toVec3d(direction), diff))));
+            }
+
+            // convert power
+            convertPower(toVec3d(direction));
+
+            // friction
+            applyFriction();
         }
         lastY = (float) getY();
-
-        // convert power
-        convertPower(toVec3d(direction));
-
-        // friction
-        applyFriction();
 
         if (onGround()) {
             // Landing
@@ -303,6 +308,15 @@ public abstract class AircraftEntity extends EngineVehicle {
             float offsetStrength = 0.005f;
             setDeltaMovement(getDeltaMovement().add(effect.x * offsetStrength, 0.0f, effect.z * offsetStrength));
         }
+    }
+
+    /** Whether this vehicle is currently gliding without engine power. Fixed-wing only. */
+    protected boolean isGliding() {
+        return false;
+    }
+
+    /** Velocity update used while gliding without engine power (replaces convertPower + applyFriction). */
+    protected void updateGlideVelocity(Vec3 direction) {
     }
 
     public void chill() {

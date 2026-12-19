@@ -139,6 +139,9 @@ receives the resulting throttle value.
 | `mouseRudderSensitivity` | 1.0 | reticle controller deflection multiplier, 0.25–3.0 |
 | `spdUnit` | m/s | airspeed unit of the SPD readout: m/s or m/tick |
 | `mouseFlightShooting` | false | LMB/RMB fire weapon slots 1/2; only shown with Warfare Wings installed |
+| `betterCollision` | true | ram living entities for speed-based damage and 10% speed loss, plowing through them |
+| `betterDamageParticles` | true | tiered, layered low-health smoke and flame emitted from three fuselage points |
+| `glideWithoutPower` | true | elytra-inspired glide when engine power is near zero, ending below stall speed |
 
 NeoForge gets a config button in the mod list; Fabric uses the ModMenu entry that upstream already
 ships. `]` opens the same screen on both loaders, and degrades to a chat message when Cloth Config
@@ -148,12 +151,13 @@ is absent.
 
 ## 7. Behaviour differences with mouse flight off
 
-Nothing changes except:
-
 - keyboard input is always sampled in `tickPilot`, so add-on aircraft that override
   `updateController()` without calling `super` stay controllable;
 - `supportsMouseControl()` defaults to false, so only fixed-wing aircraft opt in;
-- the bank angle is now reported to the server, so other players see it.
+- the bank angle is now reported to the server, so other players see it;
+- `betterCollision`, `betterDamageParticles` and `glideWithoutPower` are independent of mouse
+  flight and default to on, so they also change keyboard-flight physics, damage and particles
+  (see sections 12–14). Set them to `false` to restore the upstream behaviour.
 
 ---
 
@@ -182,10 +186,10 @@ fork's own tags silently produced `-SNAPSHOT`. Two properties now cover it:
 
 ```properties
 upstream_version=1.7.0   # what add-ons compare against
-mod_version=1.2.3-Beta   # fork release: artefact name, git tag, and build metadata
+mod_version=1.5.4-Beta   # fork release: artefact name, git tag, and build metadata
 ```
 
-The mod reports `<upstream>+<fork release>` (here `1.7.0+1.2.3-Beta`), so add-ons with a dependency
+The mod reports `<upstream>+<fork release>` (here `1.7.0+1.5.4-Beta`), so add-ons with a dependency
 range on `immersive_aircraft` keep accepting the fork while the suffix identifies the build. The
 `+` is load-bearing: Maven treats a `-` suffix as a pre-release (`1.7.0-1.1.3 < 1.7.0`) and Fabric's
 semver ignores build metadata (`1.7.0+1.1.3 == 1.7.0`); measured against maven-artifact 3.9.1 and
@@ -244,14 +248,17 @@ commented out at the bottom of the file, with a note to create your own project 
 |---|---|
 | v1.0.0-Beta | First 1.21.1 / NeoForge release (formerly `1.21.1-MouseFlight`): mouse flight, reticle and CCIP, flight HUD, afterburner, bank angle sync |
 | v1.1.0-Beta | Keyboard and mouse rudder sensitivity, SPD unit selection, release naming unified with the 1.20.1 branch |
+| v1.1.3-Beta | Mouse shooting: LMB/RMB fire weapon slots 1/2, toggle key V, version reported as `<upstream>+<fork>` |
+| v1.2.3-Beta | Basic mouse shooting release (unbound key defaults fixed, vanilla clicks blocked, toggle hint) |
+| v1.5.4-Beta | Better collision (+0.1.0), better damage particles (+0.1.0), unpowered glide (+0.1.0), mouse shooting mode kept across landing (+0.0.1) |
 
 Releases are named **`IA-MouseFlight-v<mod_version>-<mc version>-<platform>`**, for example
-`IA-MouseFlight-v1.2.3-Beta-1.21.1-neoforge.jar`. The mod itself reports
-`1.7.0+1.2.3-Beta`, so add-ons declaring a dependency range on `immersive_aircraft` keep accepting
+`IA-MouseFlight-v1.5.4-Beta-1.21.1-neoforge.jar`. The mod itself reports
+`1.7.0+1.5.4-Beta`, so add-ons declaring a dependency range on `immersive_aircraft` keep accepting
 the fork.
 
 The Minecraft version is part of the file name because both branches of this fork share one release
-number, so `v1.2.3-Beta-fabric.jar` alone would be ambiguous.
+number, so `v1.5.4-Beta-fabric.jar` alone would be ambiguous.
 
 Both values come from `gradle.properties`. Upstream read `git tag --points-at HEAD`, which fell back
 to `-SNAPSHOT` whenever the tag did not match its own `+<mc version>` convention — and silently, so
@@ -274,8 +281,11 @@ it on without the mod.
 
 `InventoryVehicleEntity#clientFireWeaponSlot(entity, ordinal)` sorts the slot indices and fires
 every weapon of that slot operated by the player. The ordinal is an index into the sorted list, not
-the raw slot index. Shooting mode is reset whenever mouse flight is not in charge; with the mode
-unavailable the old single-key salvo on `use` stays in place.
+the raw slot index. Shooting mode is suspended when mouse flight is not in charge (for example
+after landing) but the preference is kept; it is only cleared when the config option is off,
+Warfare Wings is absent or the player leaves the vehicle, and the action-bar hint is shown again
+once mouse flight takes over after lift-off. With the mode unavailable the old single-key salvo
+on `use` stays in place.
 
 Binding ids are new (`toggle_shooting`, `fire_slot_1`, `fire_slot_2`) and all three carry explicit
 defaults (V, LMB, RMB): the old ids could already be saved in `options.txt` as RMB or
@@ -284,3 +294,82 @@ defaults (V, LMB, RMB): the old ids could already be saved in `options.txt` as R
 While shooting mode is on, a `Minecraft` mixin cancels `startAttack`, `startUseItem` and
 `continueAttack`, so LMB/RMB only fire the weapon slots and no longer attack or use the held item.
 Toggling prints an action-bar hint above the hotbar (`鼠标射击：开 / 关`).
+
+---
+
+## 12. Better collision (`betterCollision`, default `true`)
+
+Aircraft ram living entities instead of being stopped by them (`VehicleEntity#move` /
+`canCollideWith`; applies to every IA vehicle and add-on).
+
+- **Plow through.** `canCollideWith` returns `false` for `LivingEntity` while the option is on, so
+  vanilla entity collision no longer clamps the aircraft (blocks, other vehicles and boats still
+  collide). Turning the option off restores upstream behaviour.
+- **Impact speed** is the distance actually travelled by the move (`position() - startPosition`),
+  **not** `getDeltaMovement()`: the server receives a player-driven vehicle's `move()` from
+  `ServerboundMoveVehiclePacket` (`MoverType.PLAYER`) and its `deltaMovement` is never synced;
+  `super.move()` also zeroes blocked axes on collision.
+- **Damage:** `max(0, 12v - 3)` for `v <= 4`, `max(0, 15v - 3)` for `v > 4` (`v` in blocks/tick).
+  Every impact costs 10% speed (`setDeltaMovement(v.scale(0.9))`), applied on the physics side
+  (controlling client for player-driven aircraft, server for AI/empty vehicles); damage is
+  server-only.
+- **Hit detection:** every hull shape in `getShapes()` is tested against living entities by
+  end-of-move overlap (`intersects`) and by an exact swept-AABB test along the travelled distance
+  (`sweptHits`), preventing tunnelling on glancing or high-speed passes. Pilot and passengers are
+  excluded with `isPassengerOfSameVehicle`; spectators and dead entities are filtered.
+- **Death message:** `new DamageSource(damageSources().flyIntoWall().typeHolder(), this,
+  pilot != null ? pilot : this)` gives "X experienced kinetic energy" (`X感受到了动能`), keeping
+  the pilot as causing entity for knockback and kill credit.
+- **Config:** `betterCollision` (default `true`).
+
+---
+
+## 13. Better damage particles (`betterDamageParticles`, default `true`)
+
+Replaces the single low-health smoke particle with a tiered, layered scheme in
+`VehicleEntity#tickDamageParticles`, modelled after upstream's engine smoke
+(`EngineVehicle#emitSmokeParticle`).
+
+| Health | Emission per tick |
+|---|---|
+| `> 0.6` | none |
+| `0.4 ~ 0.6` | 5 × `SMOKE` per emission point |
+| `0.2 ~ 0.4` | 6 × `SMOKE` + 1 × `LARGE_SMOKE` per emission point |
+| `< 0.2` | 2 × `LARGE_SMOKE` + `SMALL_FLAME` per emission point |
+
+- **Emission points:** three points along the fuselage centreline taken from the vehicle's model
+  bounding boxes (`getVehicleData().getBoundingBoxes()`: minimal `|x|` boxes sorted by `z`, evenly
+  spaced), so they sit inside the airframe for IA and add-on models; vehicles without extra boxes
+  fall back to the main bounding-box centre. Each point emits the full tier every tick, giving
+  each point its own continuous trail.
+- **Continuity:** emitted every tick (no probability gate in this mode) from points transformed by
+  `getVehicleTransform()` / `getVehicleNormalTransform()`, with particle velocity equal to the
+  aircraft's current `getDeltaMovement()` plus a small outward/upward drift — mirroring engine
+  smoke instead of the stale 10-tick `getSpeedVector()` and random hull points.
+- **Option off** restores the upstream single-particle behaviour including the
+  `random.nextFloat() > health` probability gate.
+
+---
+
+## 14. Unpowered glide (`glideWithoutPower`, default `true`)
+
+When engine thrust is near zero, fixed-wing aircraft glide like an elytra instead of losing speed
+immediately. `AircraftEntity#updateVelocity` gains `isGliding()` / `updateGlideVelocity(Vec3)`
+hooks implemented by `AirplaneEntity` (Warfare Wings aircraft inherit it).
+
+- **Trigger:** airborne (not ground/water/lava), option on, `getEnginePower() <= 0.05` (empty fuel
+  or a cut throttle after the engine spool decays) and airspeed at or above stall speed
+  `0.3` blocks/tick. `glideStalled` latches below stall and clears only when power returns or the
+  aircraft lands.
+- **Physics (vanilla elytra constants from `LivingEntity.travel` fall-flying branch):**
+  - gravity `g × (1 - cos²(pitch) × 0.75)` — 25% gravity in level flight, full gravity in a dive;
+  - diving (`vy < 0`): `dive = vy × -0.1 × cos²(pitch)` added along the horizontal nose direction
+    and to `vy`, trading altitude for speed;
+  - nose up: `climb = horizontalSpeed × dir.y × 0.04` adds `(-dir.x × climb / h, climb × 3.2, ...)`;
+  - horizontal velocity aligns toward the nose by `0.1` per tick; drag `(0.99, 0.98, 0.99)`;
+  - base gravity is `super.getDefaultGravity()` here (and `-super.getGravity()` on 1.20.1), bypassing
+    the lift-scaled override so Ad Astra gravity scaling still applies.
+- **Result:** a level glide settles near 0.83 blocks/tick sinking about 0.08 blocks/tick (roughly
+  10:1); nose-up bleeds speed into a stall, diving accelerates; the glide ends at stall speed and
+  normal physics resumes.
+- **Config:** `glideWithoutPower` (default `true`).

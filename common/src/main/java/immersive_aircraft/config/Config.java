@@ -88,6 +88,29 @@ public final class Config extends JsonConfig {
     @FloatConfigEntry(40.0f)
     public float collisionDamageMultiplier;
 
+    /**
+     * "Better collision": ramming living entities deals speed-based damage
+     * (12v-3 up to 4 blocks/tick, 15v-3 above) and costs 10% speed per impact.
+     */
+    @BooleanConfigEntry(true)
+    public boolean betterCollision;
+
+    /**
+     * "Better damage particles": tiered, layered low-health smoke/flame emitted every tick
+     * (none above 0.6 health; 5x SMOKE at 0.4-0.6; 6x SMOKE + 1x LARGE_SMOKE at 0.2-0.4;
+     * 2x LARGE_SMOKE + SMALL_FLAME below 0.2).
+     */
+    @BooleanConfigEntry(true)
+    public boolean betterDamageParticles;
+
+    /**
+     * "Unpowered glide": when engine thrust is near zero (fuel empty or throttle cut), fixed-wing
+     * aircraft glide like an elytra (lift cancels most gravity at level flight, diving trades
+     * altitude for speed) until their airspeed drops below the stall speed.
+     */
+    @BooleanConfigEntry(true)
+    public boolean glideWithoutPower;
+
     @BooleanConfigEntry(false)
     public boolean burnFuelInCreative;
 
