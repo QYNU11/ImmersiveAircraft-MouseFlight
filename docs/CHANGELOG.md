@@ -211,6 +211,9 @@ private float wepCooldownSeconds;
 | `mouseRudderSensitivity` | `1.0` | 0.25–3.0 | reticle controller deflection multiplier |
 | `spdUnit` | `METERS_PER_SECOND` | m/s, m/tick | airspeed unit of the HUD's SPD readout |
 | `mouseFlightShooting` | `false` | — | LMB/RMB fire weapon slots 1/2 (only shown when Warfare Wings is installed) |
+| `betterCollision` | `true` | — | ram living entities for speed-based damage and 10% speed loss, plowing through them |
+| `betterDamageParticles` | `true` | — | tiered, layered low-health smoke and flame emitted from three fuselage points |
+| `glideWithoutPower` | `true` | — | elytra-inspired glide when engine power is near zero, ending below stall speed |
 
 Keybinds: `Free look (mouse flight)` = Left Alt, `Open config` = `]`.
 
@@ -221,9 +224,12 @@ Keybinds: `Free look (mouse flight)` = Left Alt, `Open config` = `]`.
 1. Throttle step 0.025 instead of 0.1.
 2. On the ground, throttle below 100% now produces engine thrust (see the ground thrust fix).
 3. Throttle can reach 110% and is limited by the afterburner timers.
+4. `betterCollision`, `betterDamageParticles` and `glideWithoutPower` are independent of mouse
+   flight and default to on, so they also change keyboard-flight physics, damage and particles
+   (see sections 14–16). Set them to `false` to restore the upstream behaviour.
 
-Everything else — keyboard control law, camera, weapon aiming, physics, save format, network
-protocol — is untouched.
+Everything else — keyboard control law, camera, weapon aiming, save format, network protocol —
+is untouched.
 
 ---
 
@@ -252,6 +258,9 @@ protocol — is untouched.
 | v6.12 | Bank angle synchronized to the server and to other players |
 | v1.0.0-Beta | First tagged release (formerly `1.20.1-MouseFlight`) |
 | v1.1.0-Beta | Keyboard and mouse rudder sensitivity, SPD unit selection, release naming unified |
+| v1.1.3-Beta | Mouse shooting: LMB/RMB fire weapon slots 1/2, toggle key V, version reported as `<upstream>+<fork>` |
+| v1.2.3-Beta | Basic mouse shooting release (unbound key defaults fixed, vanilla clicks blocked, toggle hint) |
+| v1.5.4-Beta | Better collision (+0.1.0), better damage particles (+0.1.0), unpowered glide (+0.1.0), mouse shooting mode kept across landing (+0.0.1) |
 
 ---
 
@@ -354,10 +363,10 @@ Releases are named **`IA-MouseFlight-v<version>-Beta-<mc version>-<platform>`**:
 
 | Where | Value |
 |---|---|
-| fork release (`gradle.properties`) | `mod_version=1.2.3-Beta` |
-| jar file | `IA-MouseFlight-v1.2.3-Beta-1.20.1-fabric.jar` / `-1.20.1-forge.jar` |
-| git tag | `IA-MouseFlight-v1.2.3-Beta` |
-| `mods.toml` / `fabric.mod.json` version | `1.5.0+1.2.3-Beta` |
+| fork release (`gradle.properties`) | `mod_version=1.5.4-Beta` |
+| jar file | `IA-MouseFlight-v1.5.4-Beta-1.20.1-fabric.jar` / `-1.20.1-forge.jar` |
+| git tag | `IA-MouseFlight-v1.5.4-Beta` |
+| `mods.toml` / `fabric.mod.json` version | `1.5.0+1.5.4-Beta` |
 
 **The mod reports `<upstream>+<fork release>`**, built from `upstream_version` and `mod_version`.
 The `+` is load-bearing: Forge and NeoForge use Maven versioning, where a `-` suffix is a
@@ -371,7 +380,7 @@ and fabric-loader 0.18.1:
 | `1.5.0+1.1.3` | yes | yes |
 
 The Minecraft version sits between the release version and the platform because the two branches
-of this fork share one release number: without it, `v1.2.3-Beta-fabric.jar` would name two
+of this fork share one release number: without it, `v1.5.4-Beta-fabric.jar` would name two
 different builds (1.20.1 and 1.21.1) identically.
 
 Both properties live in `gradle.properties` rather than being derived from a git tag: upstream's
@@ -401,9 +410,11 @@ Details worth knowing:
   player, passing the position inside the mount list to `clientFire`, because the server resolves
   the weapon as `getWeapons().get(slot).get(index)`.
 - **Gating.** Shooting mode is only active when the config option is on, Warfare Wings is loaded,
-  and mouse flight is actually in charge (`MouseFlight.cameraOverridden`). Landing, dismounting or
-  switching to the keyboard drops back to flight mode. When the mode is unavailable the old
-  behaviour is untouched: the `use` key fires every weapon at once.
+  and mouse flight is actually in charge (`MouseFlight.cameraOverridden`). Landing (or switching
+  to the keyboard) suspends shooting while the preference is **kept**: the mode is only cleared
+  when the option is off, Warfare Wings is absent or the player leaves the vehicle, and the
+  action-bar hint is shown again as soon as mouse flight takes over after lift-off. When the mode
+  is unavailable the old behaviour is untouched: the `use` key fires every weapon at once.
 - **Binding ids are new** (`toggle_shooting`, `fire_slot_1`, `fire_slot_2`). The old `use` id and
   the fallback mappings could already be saved in `options.txt` as RMB or as
   `key.keyboard.unknown`, which overrides any new default and leaves the key looking unbound. All
@@ -412,3 +423,83 @@ Details worth knowing:
   `startUseItem` and `continueAttack` while shooting mode is on, so the clicks only fire the
   weapon slots instead of also attacking or using the held item.
 - **Toggling shows an action-bar hint** above the hotbar (`鼠标射击：开 / 关`).
+
+---
+
+## 14. Better collision (`betterCollision`, default `true`)
+
+Aircraft ram living entities instead of being stopped by them. Implemented in
+`VehicleEntity#move` / `canCollideWith`; applies to every IA vehicle and add-on.
+
+- **Plow through.** `canCollideWith` returns `false` for `LivingEntity` while the option is on, so
+  vanilla entity collision no longer clamps the aircraft's movement (blocks, other vehicles and
+  boats still collide). The option off restores upstream behaviour exactly.
+- **Impact speed** is the distance actually travelled by the move (`position() - startPosition`),
+  **not** `getDeltaMovement()`: a player-driven vehicle is client-authoritative, the server gets
+  its `move()` from `ServerboundMoveVehiclePacket` (`MoverType.PLAYER`) and its `deltaMovement` is
+  never synced (it is always 0), and `super.move()` also zeroes the blocked axes on collision.
+- **Damage:** `max(0, 12v - 3)` for `v <= 4`, `max(0, 15v - 3)` for `v > 4` (`v` in blocks/tick).
+  Every impact costs a fixed 10% speed (`setDeltaMovement(v.scale(0.9))`), applied on the side
+  that runs the physics: the controlling client for player-driven aircraft, the server for AI /
+  empty vehicles. Damage is applied on the server only.
+- **Hit detection:** every hull shape in `getShapes()` is tested against living entities both by
+  end-of-move overlap (`intersects`) and by an exact swept-AABB test along the travelled distance
+  (`sweptHits`), so glancing and high-speed passes cannot tunnel. Pilot and passengers are excluded
+  via `isPassengerOfSameVehicle`; spectators and dead entities are filtered out.
+- **Death message:** damage source is `new DamageSource(damageSources().flyIntoWall().typeHolder(),
+  this, pilot != null ? pilot : this)` — the `FLY_INTO_WALL` type gives
+  "X experienced kinetic energy" (`X感受到了动能`), while the pilot stays the causing entity for
+  knockback and player kill credit.
+- **Config:** `betterCollision` (default `true`).
+
+---
+
+## 15. Better damage particles (`betterDamageParticles`, default `true`)
+
+Replaces the single low-health smoke particle with a tiered, layered scheme in
+`VehicleEntity#tickDamageParticles`, modelled after upstream's engine smoke
+(`EngineVehicle#emitSmokeParticle`).
+
+| Health | Emission per tick |
+|---|---|
+| `> 0.6` | none |
+| `0.4 ~ 0.6` | 5 × `SMOKE` per emission point |
+| `0.2 ~ 0.4` | 6 × `SMOKE` + 1 × `LARGE_SMOKE` per emission point |
+| `< 0.2` | 2 × `LARGE_SMOKE` + `SMALL_FLAME` per emission point |
+
+- **Emission points:** three points along the fuselage centreline, taken from the vehicle's model
+  bounding boxes (`getVehicleData().getBoundingBoxes()`: boxes with minimal `|x|`, sorted by `z`,
+  evenly spaced). They sit inside the airframe for IA and add-on models alike; vehicles without
+  extra boxes fall back to the main bounding-box centre. Each point emits the full tier every
+  tick, so each point pulls its own continuous trail.
+- **Continuity:** every tick (no probability gate in this mode); particle velocity is the
+  aircraft's current `getDeltaMovement()` plus a small outward/upward drift, emitted from points
+  transformed by `getVehicleTransform()` / `getVehicleNormalTransform()`. This mirrors engine
+  smoke and avoids the stale 10-tick `getSpeedVector()` and scattered random hull points.
+- **Option off** restores the upstream single-particle behaviour including the
+  `random.nextFloat() > health` probability gate.
+
+---
+
+## 16. Unpowered glide (`glideWithoutPower`, default `true`)
+
+When engine thrust is near zero, fixed-wing aircraft glide like an elytra instead of losing speed
+immediately. `AircraftEntity#updateVelocity` gains `isGliding()` / `updateGlideVelocity(Vec3)`
+hooks; `AirplaneEntity` implements them, so Warfare Wings aircraft inherit it automatically.
+
+- **Trigger:** airborne (not ground/water/lava), option on, `getEnginePower() <= 0.05` (covers
+  both empty fuel and a cut throttle after the engine spool decays), and airspeed at or above the
+  stall speed `0.3` blocks/tick. `glideStalled` latches once airspeed drops below stall and is
+  cleared only when power returns or the aircraft lands.
+- **Physics (vanilla elytra constants from `LivingEntity.travel` fall-flying branch):**
+  - gravity `g × (1 - cos²(pitch) × 0.75)` — 25% gravity in level flight, full gravity in a dive;
+  - diving (`vy < 0`): `dive = vy × -0.1 × cos²(pitch)` added along the horizontal nose direction
+    and to `vy`, trading altitude for speed;
+  - nose up: `climb = horizontalSpeed × dir.y × 0.04` adds `(-dir.x × climb / h, climb × 3.2, ...)`;
+  - horizontal velocity aligns toward the nose by `0.1` per tick; drag `(0.99, 0.98, 0.99)`.
+  - base gravity is `-super.getGravity()` in 1.20.1 and `super.getDefaultGravity()` in 1.21.1
+    (bypassing the lift-scaled override), so Ad Astra gravity scaling still applies.
+- **Result:** a level glide settles near 0.83 blocks/tick sinking about 0.08 blocks/tick (roughly
+  10:1), nose-up bleeds speed into a stall, diving accelerates; the glide ends at stall speed and
+  normal physics resumes.
+- **Config:** `glideWithoutPower` (default `true`).

@@ -4,6 +4,7 @@ import immersive_aircraft.config.Config;
 import immersive_aircraft.item.upgrade.VehicleStat;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 /**
@@ -160,5 +161,83 @@ public abstract class AirplaneEntity extends AircraftEntity {
 
         // accelerate
         setDeltaMovement(getDeltaMovement().add(toVec3d(direction.mul(thrust))));
+    }
+
+    // ---- Unpowered glide (elytra-inspired) ------------------------------------------------
+
+    /** Engine power at or below which the aircraft counts as unpowered (thrust ~ 0). */
+    private static final float GLIDE_POWER_THRESHOLD = 0.05f;
+
+    /** Airspeed (blocks/tick) below which lift fails and the glide ends (stall). */
+    private static final double GLIDE_STALL_SPEED = 0.3;
+
+    // Vanilla elytra constants (LivingEntity.travel, fall-flying branch)
+    private static final double GLIDE_LIFT_GRAVITY_CANCEL = 0.75;
+    private static final double GLIDE_DIVE_CONVERSION = 0.1;
+    private static final double GLIDE_CLIMB_BLEED = 0.04;
+    private static final double GLIDE_CLIMB_BOOST = 3.2;
+    private static final double GLIDE_ALIGN = 0.1;
+    private static final double GLIDE_DRAG_HORIZONTAL = 0.99;
+    private static final double GLIDE_DRAG_VERTICAL = 0.98;
+
+    /** Latched once airspeed falls below stall while unpowered; cleared when power returns or on ground. */
+    private boolean glideStalled;
+
+    @Override
+    protected boolean isGliding() {
+        if (onGround() || wasTouchingWater || isInLava()) {
+            glideStalled = false;
+            return false;
+        }
+        if (!Config.getInstance().glideWithoutPower) {
+            return false;
+        }
+        if (getEnginePower() > GLIDE_POWER_THRESHOLD) {
+            glideStalled = false;
+            return false;
+        }
+        if (glideStalled) {
+            return false;
+        }
+        if (getDeltaMovement().length() < GLIDE_STALL_SPEED) {
+            glideStalled = true;
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    protected void updateGlideVelocity(Vec3 direction) {
+        Vec3 velocity = getDeltaMovement();
+        double horizontal = Math.sqrt(direction.x * direction.x + direction.z * direction.z);
+        // cos^2(pitch): 1 in level flight, 0 in a vertical dive (vanilla elytra d5)
+        double cosSq = horizontal * horizontal;
+        double horizontalSpeed = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
+        double baseGravity = -super.getGravity();
+
+        // Lift cancels part of gravity in level flight; diving restores full gravity.
+        velocity = velocity.add(0.0, -baseGravity * (1.0 - cosSq * GLIDE_LIFT_GRAVITY_CANCEL), 0.0);
+
+        // Diving trades altitude for speed along the nose direction.
+        if (velocity.y < 0.0 && horizontal > 0.0) {
+            double dive = velocity.y * -GLIDE_DIVE_CONVERSION * cosSq;
+            velocity = velocity.add(direction.x * dive / horizontal, dive, direction.z * dive / horizontal);
+        }
+
+        // Nose up trades horizontal speed for altitude.
+        if (direction.y > 0.0 && horizontal > 0.0) {
+            double climb = horizontalSpeed * direction.y * GLIDE_CLIMB_BLEED;
+            velocity = velocity.add(-direction.x * climb / horizontal, climb * GLIDE_CLIMB_BOOST, -direction.z * climb / horizontal);
+        }
+
+        // Align horizontal velocity toward the nose.
+        if (horizontal > 0.0) {
+            velocity = velocity.add(
+                    (direction.x / horizontal * horizontalSpeed - velocity.x) * GLIDE_ALIGN,
+                    0.0,
+                    (direction.z / horizontal * horizontalSpeed - velocity.z) * GLIDE_ALIGN);
+        }
+
+        setDeltaMovement(velocity.x * GLIDE_DRAG_HORIZONTAL, velocity.y * GLIDE_DRAG_VERTICAL, velocity.z * GLIDE_DRAG_HORIZONTAL);
     }
 }
