@@ -1,108 +1,127 @@
-name: Java CI with Gradle
+name: Build
+
+# Fork CI (26.2): build both loaders on every push / pull request, and attach the jars to a
+# GitHub Release when a tag is pushed.
+#
+# It deliberately does NOT publish to Modrinth / CurseForge, and it does not publish to a
+# Maven repository. The workflow inherited from upstream did all three:
+#
+#   * a job named "maven" ran `./gradlew publish` against maven.conczin.net using
+#     secrets.MAVEN_USERNAME / MAVEN_TOKEN. Those belong to upstream's artefact repository,
+#     so in a fork the credentials are empty and the upload fails with 401 Unauthorized on
+#     every push;
+#   * mc-publish targeted Modrinth x3HZvrj6 / CurseForge 666014, which are Immersive
+#     Aircraft's own project pages -- a fork must not push there;
+#   * the build job was gated on `refs/tags/`, so ordinary pushes never compiled anything.
+#
+# If you create your own project pages, see the commented block at the bottom of this file.
 
 on:
   push:
-    branches-ignore:
-      - 'l10n*'
+    branches:
+      - '**'
     tags:
       - '*'
-jobs:
-  maven:
-    runs-on: ubuntu-latest
-    env:
-      MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
-      MAVEN_TOKEN: ${{ secrets.MAVEN_TOKEN }}
-    steps:
-      - name: Checkout Commit
-        uses: actions/checkout@v4
-      - name: Fetch Tags
-        run: git fetch --unshallow --tags
-      - name: Set up JDK 25
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 25
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-      - name: Publish to Maven
-        run: ./gradlew publish
+  pull_request:
+  workflow_dispatch:
 
+permissions:
+  contents: read
+
+jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      MODRINTH_TOKEN: ${{ secrets.MR_API_TOKEN }}
-      CURSEFORGE_TOKEN: ${{ secrets.CF_API_TOKEN }}
-      MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
-      MAVEN_TOKEN: ${{ secrets.MAVEN_TOKEN }}
-    if: startsWith(github.ref, 'refs/tags/')
     steps:
-      - name: Checkout Commit
+      - name: Checkout
         uses: actions/checkout@v4
-      - name: Fetch Tags
-        run: git fetch --unshallow --tags
+
       - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 25
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
-      - name: Build with Gradle
-        run: ./gradlew build
-      - name: Publish to Maven
-        run: ./gradlew publish
-      - name: Get tag
-        if: ${{ success() && startsWith(github.ref, 'refs/tags/') }}
-        id: tag
-        uses: dawidd6/action-get-tag@v1
-      - uses: jungwinter/split@v2
-        id: split
+
+      - name: Build
+        run: ./gradlew build --stacktrace
+
+      - name: Collect jars
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for loader in fabric neoforge; do
+            # The main artefact is IA-MouseFlight-v<version>-26.2-<loader>.jar; skip sources/dev jars.
+            jar=$(find "$loader/build/libs" -maxdepth 1 -name 'IA-MouseFlight-*.jar' \
+                  ! -name '*-sources*' ! -name '*-dev*' ! -name '*-shadow*' | head -n 1)
+            if [ -z "$jar" ]; then
+              echo "::error::No jar produced for $loader"
+              ls -l "$loader/build/libs"
+              exit 1
+            fi
+            cp "$jar" "dist/"
+            echo "dist/$(basename "$jar")  <-  $jar"
+          done
+          ls -lh dist
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
         with:
-          separator: "+"
-          msg: ${{steps.tag.outputs.tag}}
-      - name: "Upload Fabric"
-        uses: Kira-NT/mc-publish@v3.3.1
-        if: ${{ success() && startsWith(github.ref, 'refs/tags/') }}
+          name: ia-mouseflight-26.2
+          path: dist/*.jar
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
         with:
-          modrinth-id: x3HZvrj6
-          modrinth-token: ${{ env.MODRINTH_TOKEN }}
-          curseforge-id: 666014
-          curseforge-token: ${{ env.CURSEFORGE_TOKEN }}
+          name: ia-mouseflight-26.2
+          path: dist
 
-          name: "[Fabric ${{steps.split.outputs._1}}] Immersive Aircraft - ${{steps.split.outputs._0}}"
-          changelog-file: changelog.md
-          version-type: release
-          files: "fabric/build/libs/immersive_aircraft-fabric-${{steps.tag.outputs.tag}}.jar"
-          loaders: |
-            fabric
-          environment: client | server
-          game-versions: |
-            ${{steps.split.outputs._1}}
-          java: |
-            Java 25
-          dependencies: |
-            fabric-api | required | *
-
-          fail-mode: skip
-      - name: "Upload NeoForge"
-        uses: Kira-NT/mc-publish@v3.3.1
-        if: ${{ success() && startsWith(github.ref, 'refs/tags/') }}
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          modrinth-id: x3HZvrj6
-          modrinth-token: ${{ env.MODRINTH_TOKEN }}
-          curseforge-id: 666014
-          curseforge-token: ${{ env.CURSEFORGE_TOKEN }}
+          files: dist/*.jar
+          generate_release_notes: true
+          fail_on_unmatched_files: true
 
-          name: "[NeoForge ${{steps.split.outputs._1}}] Immersive Aircraft - ${{steps.split.outputs._0}}"
-          changelog-file: changelog.md
-          version-type: release
-          files: "neoforge/build/libs/immersive_aircraft-neoforge-${{steps.tag.outputs.tag}}.jar"
-          loaders: |
-            neoforge
-          environment: client | server
-          game-versions: |
-            ${{steps.split.outputs._1}}
-          java: |
-            Java 25
-
-          fail-mode: skip
+# ---------------------------------------------------------------------------
+# Publishing to Modrinth / CurseForge
+#
+# Only enable this after creating your own project pages and adding the tokens as
+# repository secrets. Do NOT reuse upstream's ids (Modrinth x3HZvrj6, CurseForge 666014) --
+# they belong to Immersive Aircraft, not to this fork.
+#
+#   - name: Publish
+#     if: startsWith(github.ref, 'refs/tags/')
+#     uses: Kira-NT/mc-publish@v3.3.1
+#     with:
+#       modrinth-id: <your-project-id>
+#       modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+#       curseforge-id: <your-project-id>
+#       curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+#       name: "Immersive Aircraft: Mouse Flight Fork ${{ github.ref_name }}"
+#       changelog-file: docs/CHANGELOG.md
+#       version-type: beta
+#       files: dist/*.jar
+#       loaders: |
+#         fabric
+#         neoforge
+#       game-versions: |
+#         26.2
+#       java: |
+#         Java 25
+#       dependencies: |
+#         fabric-api | required | *
+#       fail-mode: skip
+# ---------------------------------------------------------------------------

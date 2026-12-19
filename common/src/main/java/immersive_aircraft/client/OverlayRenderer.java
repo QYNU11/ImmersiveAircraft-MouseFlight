@@ -40,7 +40,18 @@ public class OverlayRenderer {
         if (client.gui.hud.isHidden()) {
             return;
         }
-        MouseFlight.render(context);
+
+        if (client.player != null) {
+            // Mouse flight reticle / CCIP indicators (no upgrade item required)
+            if (client.player.getRootVehicle() instanceof VehicleEntity vehicle) {
+                MouseFlightHud.render(context, client, tickDelta, vehicle);
+            }
+
+            // War Thunder style flight HUD (THR / SPD / ALT / RALT), config gated
+            if (client.player.getRootVehicle() instanceof EngineVehicle aircraft) {
+                WtFlightHud.render(context, client, tickDelta, aircraft);
+            }
+        }
 
         if (client.gameMode != null && client.player != null) {
             INSTANCE.tk = (INSTANCE.tk + 1) % 60;
@@ -156,7 +167,7 @@ public class OverlayRenderer {
         float relXR = 0;
         float relYR = 0;
         float acYR = aircraft.yRotO;
-        float acZR = aircraft.roll;
+        float acZR = aircraft.getRoll();
         boolean fullhud = false;
         if (player != null) {
             fullhud = client.options.getCameraType() == CameraType.FIRST_PERSON;

@@ -2,6 +2,7 @@ package immersive_aircraft.config;
 
 import immersive_aircraft.Main;
 import immersive_aircraft.config.configEntries.BooleanConfigEntry;
+import immersive_aircraft.config.configEntries.EnumConfigEntry;
 import immersive_aircraft.config.configEntries.FloatConfigEntry;
 import immersive_aircraft.config.configEntries.IntegerConfigEntry;
 
@@ -87,6 +88,29 @@ public final class Config extends JsonConfig {
     @FloatConfigEntry(40.0f)
     public float collisionDamageMultiplier;
 
+    /**
+     * "Better collision": ramming living entities deals speed-based damage
+     * (12v-3 up to 4 blocks/tick, 15v-3 above) and costs 10% speed per impact.
+     */
+    @BooleanConfigEntry(true)
+    public boolean betterCollision;
+
+    /**
+     * "Better damage particles": tiered, layered low-health smoke/flame emitted every tick
+     * (none above 0.6 health; 5x SMOKE at 0.4-0.6; 6x SMOKE + 1x LARGE_SMOKE at 0.2-0.4;
+     * 2x LARGE_SMOKE + SMALL_FLAME below 0.2).
+     */
+    @BooleanConfigEntry(true)
+    public boolean betterDamageParticles;
+
+    /**
+     * "Unpowered glide": when engine thrust is near zero (fuel empty or throttle cut), fixed-wing
+     * aircraft glide like an elytra (lift cancels most gravity at level flight, diving trades
+     * altitude for speed) until their airspeed drops below the stall speed.
+     */
+    @BooleanConfigEntry(true)
+    public boolean glideWithoutPower;
+
     @BooleanConfigEntry(false)
     public boolean burnFuelInCreative;
 
@@ -119,6 +143,71 @@ public final class Config extends JsonConfig {
 
     @BooleanConfigEntry(true)
     public boolean defaultCanEnter;
+
+    // -- Mouse flight (fixed wing only, local pilot, airborne) ---------------------
+
+    /** Master switch. With it off the control path is the original keyboard one. */
+    @BooleanConfigEntry(false)
+    public boolean mouseFlightControl;
+
+    /** Reticle sensitivity multiplier (applied to the raw pixel delta). */
+    @FloatConfigEntry(value = 0.5f, min = 0.1f, max = 4.0f)
+    public float mouseFlightSensitivity;
+
+    @BooleanConfigEntry(false)
+    public boolean mouseFlightInvertPitch;
+
+    /** Auto-level assist: wings level out once the reticle sits on the nose. */
+    @BooleanConfigEntry(true)
+    public boolean mouseFlightAssist;
+
+    /** Third-person camera distance multiplier. */
+    @FloatConfigEntry(value = 0.6f, min = 0.3f, max = 3.0f)
+    public float mouseFlightCameraDistance;
+
+    /** Damping coefficient lambda for the camera chasing the reticle (higher = snappier). */
+    @FloatConfigEntry(value = 4.0f, min = 1.0f, max = 20.0f)
+    public float mouseFlightCameraSmoothing;
+
+    /** War Thunder style flight HUD in the top-left corner (THR / SPD / ALT / RALT). */
+    @BooleanConfigEntry(false)
+    public boolean showWtFlightHud;
+
+    /** Afterburner (WEP) duration in seconds: the throttle may stay above 100% for this long. */
+    @FloatConfigEntry(value = 60.0f, min = 5.0f, max = 600.0f)
+    public float wepDurationSeconds;
+
+    /** Afterburner cooldown in seconds: the throttle ceiling is forced back to 100% until it ends. */
+    @FloatConfigEntry(value = 180.0f, min = 0.0f, max = 900.0f)
+    public float wepCooldownSeconds;
+
+    /**
+     * Keyboard control deflection multiplier: scales every turn rate the keyboard produces
+     * (yaw, pitch and the bank that follows the rudder). 1.0 is the upstream feel; raise it to
+     * make the aircraft respond harder to the same key press, lower it for fine trimming.
+     */
+    @FloatConfigEntry(value = 1.0f, min = 0.25f, max = 3.0f)
+    public float keyboardRudderSensitivity;
+
+    /**
+     * Mouse control deflection multiplier: scales the reticle controller's turn rates, i.e. how
+     * hard the aircraft turns while chasing the reticle. Independent of
+     * {@link #mouseFlightSensitivity}, which only moves the reticle further per pixel.
+     */
+    @FloatConfigEntry(value = 1.0f, min = 0.25f, max = 3.0f)
+    public float mouseRudderSensitivity;
+
+    /**
+     * Mouse shooting: LMB fires the first weapon slot, RMB the second, and the fire key toggles
+     * between mouse flight and mouse flight + shooting. Works with any vehicle that exposes
+     * weapon slots (including IA's own weapons and add-on vehicles such as Warfare Wings).
+     */
+    @BooleanConfigEntry(false)
+    public boolean mouseFlightShooting;
+
+    /** Airspeed unit used by the flight HUD's SPD readout. */
+    @EnumConfigEntry(SpdUnit.class)
+    public SpdUnit spdUnit = SpdUnit.METERS_PER_SECOND;
 
     public Map<String, Boolean> canEnter = Map.of(
             "minecraft:player", false,

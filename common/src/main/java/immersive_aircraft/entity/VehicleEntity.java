@@ -78,6 +78,7 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
 
     private static final EntityDataAccessor<Float> DATA_HEALTH = SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<CompoundTag> SEAT_ASSIGNMENTS = SynchedEntityData.defineId(VehicleEntity.class, VehicleDataSerializers.SEAT_ASSIGNMENTS);
+    private static final EntityDataAccessor<Float> ROLL = SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> PILOT_INPUT_X = SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> PILOT_INPUT_Y = SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> PILOT_INPUT_Z = SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.FLOAT);
@@ -124,8 +125,17 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
     private int previousSeatCapacity = -1;
     private boolean seatsNeedReconciliation;
 
+    /**
+     * Bank angle. Only the side that flies the aircraft can derive it from the control input, so
+     * every other side reads the value synchronized through {@link #receiveRoll(float)}.
+     */
     public float getRoll() {
-        return roll;
+        return isLocalInstanceAuthoritative() ? roll : entityData.get(ROLL);
+    }
+
+    /** Server side entry point for the bank angle reported by the controlling client. */
+    public void receiveRoll(float value) {
+        entityData.set(ROLL, Mth.clamp(value, -180.0f, 180.0f));
     }
 
     public float getRoll(float tickDelta) {
@@ -339,6 +349,7 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
         entityData.define(DATA_HEALTH, 1.0f);
         entityData.define(BOOST, 0);
         entityData.define(SEAT_ASSIGNMENTS, new CompoundTag());
+        entityData.define(ROLL, 0.0f);
         entityData.define(PILOT_INPUT_X, 0.0f);
         entityData.define(PILOT_INPUT_Y, 0.0f);
         entityData.define(PILOT_INPUT_Z, 0.0f);
@@ -346,6 +357,11 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
 
     @Override
     public boolean canCollideWith(@NotNull Entity other) {
+        // Better collision: living entities must not block the vehicle; the impact is resolved
+        // in move() (speed-based damage + 10% speed loss) and the vehicle plows through.
+        if (Config.getInstance().betterCollision && other instanceof LivingEntity) {
+            return false;
+        }
         return canCollide(this, other);
     }
 
@@ -588,6 +604,12 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
         // pilot
         tickPilot();
 
+        // An unmanned vehicle cannot bank, and a pilot that dismounted while rolled would
+        // otherwise leave the last reported angle on the server forever.
+        if (!level().isClientSide() && getControllingPassenger() == null && entityData.get(ROLL) != 0.0f) {
+            entityData.set(ROLL, 0.0f);
+        }
+
         // wobble
         if (getHurtTime() > 0) {
             setHurtTime(getHurtTime() - 1);
@@ -663,19 +685,30 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
     }
 
     private void tickDamageParticles() {
-        if (level().isClientSide() && random.nextFloat() > getHealth()) {
-            // Damage particles
-            List<AABB> shapes = getShapes();
-            AABB shape = shapes.get(random.nextInt(shapes.size()));
-            Vec3 center = shape.getCenter();
-            double x = center.x + shape.getXsize() * (random.nextDouble() - 0.5) * 1.5;
-            double y = center.y + shape.getYsize() * (random.nextDouble() - 0.5) * 1.5;
-            double z = center.z + shape.getZsize() * (random.nextDouble() - 0.5) * 1.5;
+        float health = getHealth();
+        if (level().isClientSide()) {
+            boolean better = Config.getInstance().betterDamageParticles;
+            // Better mode emits every tick (no probability gate) so the smoke trail stays continuous;
+            // upstream mode keeps the original random gate.
+            boolean emit = better ? health <= 0.6f : random.nextFloat() > health;
+            if (emit) {
+                if (!better) {
+                    // Upstream single-particle behaviour
+                    List<AABB> shapes = getShapes();
+                    AABB shape = shapes.get(random.nextInt(shapes.size()));
+                    Vec3 center = shape.getCenter();
+                    double x = center.x + shape.getXsize() * (random.nextDouble() - 0.5) * 1.5;
+                    double y = center.y + shape.getYsize() * (random.nextDouble() - 0.5) * 1.5;
+                    double z = center.z + shape.getZsize() * (random.nextDouble() - 0.5) * 1.5;
 
-            Vec3 speed = getSpeedVector();
-            level().addParticle(ParticleTypes.SMOKE, x, y, z, speed.x, speed.y, speed.z);
-            if (getHealth() < 0.5) {
-                level().addParticle(ParticleTypes.SMALL_FLAME, x, y, z, speed.x, speed.y, speed.z);
+                    Vec3 speed = getSpeedVector();
+                    level().addParticle(ParticleTypes.SMOKE, x, y, z, speed.x, speed.y, speed.z);
+                    if (health < 0.5) {
+                        level().addParticle(ParticleTypes.SMALL_FLAME, x, y, z, speed.x, speed.y, speed.z);
+                    }
+                } else if (isWithinParticleRange()) {
+                    emitDamageSmoke(health);
+                }
             }
         }
 
@@ -691,6 +724,91 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
                 this.level().addParticle(ParticleTypes.BUBBLE, x, y, z, 0.0, 0.0, 0.0);
             }
         }
+    }
+
+    /**
+     * Layered low-health damage smoke modelled after IA's engine smoke
+     * ({@link EngineVehicle#emitSmokeParticle}): particles are emitted from fixed points in
+     * vehicle-local space (transformed by {@link #getVehicleTransform()}) and inherit the
+     * aircraft's current {@link #getDeltaMovement()}, so consecutive ticks line up into
+     * continuous trails. Several points along the fuselage each emit a full tier of smoke
+     * (and flame in the lowest tier), so every point pulls out its own trail.
+     */
+    private void emitDamageSmoke(float health) {
+        Matrix4f transform = getVehicleTransform();
+        Matrix3f normalTransform = getVehicleNormalTransform();
+        Vec3 velocity = getDeltaMovement();
+
+        int smokeCount;
+        int largeSmokeCount;
+        boolean flame;
+        if (health > 0.4f) {
+            smokeCount = 5;      // 0.4 ~ 0.6: 5 x SMOKE
+            largeSmokeCount = 0;
+            flame = false;
+        } else if (health > 0.2f) {
+            smokeCount = 6;      // 0.2 ~ 0.4: 6 x SMOKE + 1 x LARGE_SMOKE
+            largeSmokeCount = 1;
+            flame = false;
+        } else {
+            smokeCount = 0;      // < 0.2: 2 x LARGE_SMOKE + SMALL_FLAME
+            largeSmokeCount = 2;
+            flame = true;
+        }
+
+        int layers = smokeCount + largeSmokeCount;
+        for (Vector3f point : getDamageSmokePoints()) {
+            for (int i = 0; i < layers; i++) {
+                boolean large = i >= smokeCount;
+                float offsetX = (i - (layers - 1) * 0.5f) * 0.04f;
+                Vector4f p = transformPosition(transform, point.x() + offsetX, point.y(), point.z());
+                Vector3f drift = transformVector(normalTransform, offsetX * 0.4f, 0.02f, 0.0f);
+                level().addParticle(large ? ParticleTypes.LARGE_SMOKE : ParticleTypes.SMOKE,
+                        p.x, p.y, p.z,
+                        velocity.x + drift.x(), velocity.y + drift.y(), velocity.z + drift.z());
+            }
+            if (flame) {
+                Vector4f p = transformPosition(transform, point.x(), point.y(), point.z());
+                Vector3f drift = transformVector(normalTransform, 0.0f, 0.02f, 0.0f);
+                level().addParticle(ParticleTypes.SMALL_FLAME, p.x, p.y, p.z,
+                        velocity.x + drift.x(), velocity.y + drift.y(), velocity.z + drift.z());
+            }
+        }
+    }
+
+    /**
+     * Three emission points along the fuselage centreline, taken from the vehicle's model
+     * bounding boxes (the same boxes used for collision), so the points sit inside the airframe
+     * for every model including add-ons. Falls back to the main bounding box centre when the
+     * vehicle data declares no extra boxes.
+     */
+    private List<Vector3f> getDamageSmokePoints() {
+        List<BoundingBoxDescriptor> boxes = getVehicleData().getBoundingBoxes();
+        List<Vector3f> points = new ArrayList<>();
+        if (boxes.isEmpty()) {
+            points.add(new Vector3f(0.0f, getBbHeight() * 0.5f, 0.0f));
+            return points;
+        }
+
+        float minAbsX = Float.MAX_VALUE;
+        for (BoundingBoxDescriptor box : boxes) {
+            minAbsX = Math.min(minAbsX, Math.abs(box.x()));
+        }
+        List<BoundingBoxDescriptor> centerline = new ArrayList<>();
+        for (BoundingBoxDescriptor box : boxes) {
+            if (Math.abs(box.x()) <= minAbsX + 0.05f) {
+                centerline.add(box);
+            }
+        }
+        centerline.sort(Comparator.comparingDouble(BoundingBoxDescriptor::z));
+
+        int pointCount = Math.min(3, centerline.size());
+        for (int i = 0; i < pointCount; i++) {
+            int index = pointCount == 1 ? 0 : Math.round(i * (centerline.size() - 1) / (float) (pointCount - 1));
+            BoundingBoxDescriptor box = centerline.get(index);
+            points.add(new Vector3f(box.x(), box.y(), box.z()));
+        }
+        return points;
     }
 
     private void tickPilot() {
@@ -721,11 +839,15 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
         //controls
         Entity pilot = getControllingPassenger();
         if (pilot instanceof Player player && player.isLocalPlayer()) {
-            setInputs(MouseFlight.yawInput(this, AircraftInput.axis(KeyBindings.left, KeyBindings.right)),
+            // Keyboard is always sampled. Mouse flight takes over the attitude in
+            // AircraftEntity#updateController and never consumes these values; sampling them
+            // anyway keeps the keyboard usable for add-on vehicles that bypass
+            // super.updateController(), instead of leaving them completely uncontrollable.
+            setInputs(AircraftInput.axis(KeyBindings.left, KeyBindings.right),
                     AircraftInput.axis(useAirplaneControls() ? KeyBindings.throttleUp : KeyBindings.up,
                             useAirplaneControls() ? KeyBindings.throttleDown : KeyBindings.down),
-                    MouseFlight.pitchInput(this, AircraftInput.axis(useAirplaneControls() ? KeyBindings.push : KeyBindings.forward,
-                            useAirplaneControls() ? KeyBindings.pull : KeyBindings.backward)));
+                    AircraftInput.axis(useAirplaneControls() ? KeyBindings.push : KeyBindings.forward,
+                            useAirplaneControls() ? KeyBindings.pull : KeyBindings.backward));
 
             localPilotInput = new PilotInput(movementX, movementY, movementZ);
             if (lastSentPilotInput == null || !localPilotInput.equals(lastSentPilotInput)
@@ -783,7 +905,7 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
         Vector4f worldPosition = transformPosition(transform, x, y, z);
         passenger.setPos(worldPosition.x, worldPosition.y, worldPosition.z);
 
-        if (adaptPlayerRotation && !(level().isClientSide() && passenger instanceof Player player && player.isLocalPlayer() && MouseFlight.isEnabled(this))) {
+        if (adaptPlayerRotation && !(level().isClientSide() && passenger instanceof Player player && player.isLocalPlayer() && MouseFlight.cameraOverridden(this))) {
             passenger.setYRot(passenger.getYRot() + (getYRot() - yRotO));
             passenger.setYHeadRot(passenger.getYHeadRot() + (getYRot() - yRotO));
         }
@@ -848,7 +970,7 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
         // A configured stance rotates the body without constraining the passenger's view.
         if (bodyYaw != 0.0f) return;
 
-        if (level().isClientSide() && entity instanceof Player player && player.isLocalPlayer() && MouseFlight.isPiloting(this)) {
+        if (level().isClientSide() && entity instanceof Player player && player.isLocalPlayer() && MouseFlight.cameraOverridden(this)) {
             float headYaw = Mth.clamp(Mth.wrapDegrees(entity.getYRot() - getYRot()), -85.0f, 85.0f);
             entity.setYHeadRot(getYRot() + headYaw);
             return;
@@ -952,7 +1074,42 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
     @Override
     public void move(@NotNull MoverType movementType, @NotNull Vec3 movement) {
         Vec3 prediction = position().add(movement);
+        Vec3 startPosition = position();
         super.move(movementType, movement);
+
+        // Better collision: ramming living entities deals speed-based damage and costs 10% speed.
+        // Living entities no longer block the vehicle (see canCollideWith). Player-driven vehicles
+        // are client-authoritative: the server gets this move() from ServerboundMoveVehiclePacket
+        // (MoverType.PLAYER) and its deltaMovement is never synced, so the impact speed must come
+        // from the distance actually travelled by this move, not from getDeltaMovement().
+        if (Config.getInstance().betterCollision && (!level().isClientSide() || isLocalInstanceAuthoritative())) {
+            Vec3 moved = position().subtract(startPosition);
+            double impactSpeed = moved.length();
+            if (impactSpeed > 0.0) {
+                List<LivingEntity> hits = findImpactedLivingEntities(moved);
+                if (!hits.isEmpty()) {
+                    if (!level().isClientSide()) {
+                        double rawDamage = impactSpeed <= 4.0 ? 12.0 * impactSpeed - 3.0 : 15.0 * impactSpeed - 3.0;
+                        float damage = (float) Math.max(0.0, rawDamage);
+                        if (damage > 0.0f) {
+                            LivingEntity pilot = getControllingPassenger();
+                            // Fly-into-wall damage type so the death message reads
+                            // "X experienced kinetic energy" ("X感受到了动能"). The pilot stays the
+                            // causing entity, keeping knockback and player kill credit.
+                            DamageSource source = new DamageSource(damageSources().flyIntoWall().typeHolder(), this, pilot != null ? pilot : this);
+                            for (LivingEntity living : hits) {
+                                living.hurt(source, damage);
+                            }
+                        }
+                    }
+                    if (isLocalInstanceAuthoritative()) {
+                        // Velocity lives on the side that runs the physics: the controlling client for
+                        // player-driven vehicles, the server for AI / empty vehicles.
+                        setDeltaMovement(getDeltaMovement().scale(0.9));
+                    }
+                }
+            }
+        }
 
         // Collision damage
         if ((verticalCollision || horizontalCollision) && level().isClientSide()) {
@@ -973,6 +1130,68 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
     @Override
     public float getBlockSpeedFactor() {
         return Math.min(1.0f, super.getBlockSpeedFactor());
+    }
+
+    private List<LivingEntity> findImpactedLivingEntities(Vec3 moved) {
+        List<LivingEntity> hits = new ArrayList<>();
+        boolean swept = moved.lengthSqr() > 1.0E-9;
+        for (AABB shape : getShapes()) {
+            AABB search = swept ? shape.expandTowards(-moved.x, -moved.y, -moved.z) : shape;
+            for (Entity candidate : level().getEntities(this, search.inflate(0.05), e -> e instanceof LivingEntity living && living.isAlive() && !living.isSpectator() && !isPassengerOfSameVehicle(living))) {
+                if (!(candidate instanceof LivingEntity living)) {
+                    continue;
+                }
+                if (hits.contains(living)) {
+                    continue;
+                }
+                if (shape.intersects(living.getBoundingBox()) || (swept && sweptHits(shape, moved, living.getBoundingBox()))) {
+                    hits.add(living);
+                }
+            }
+        }
+        return hits;
+    }
+
+    /**
+     * Exact swept-AABB test: does the hull {@code endShape} hit {@code target} while travelling
+     * from {@code endShape.move(-moved)} to its current place? Equivalent to testing the segment
+     * traced by the shape centre against {@code target} expanded by the shape's half extents.
+     */
+    private static boolean sweptHits(AABB endShape, Vec3 moved, AABB target) {
+        double hx = (endShape.maxX - endShape.minX) * 0.5;
+        double hy = (endShape.maxY - endShape.minY) * 0.5;
+        double hz = (endShape.maxZ - endShape.minZ) * 0.5;
+        double[] start = {
+                (endShape.minX + endShape.maxX) * 0.5 - moved.x,
+                (endShape.minY + endShape.maxY) * 0.5 - moved.y,
+                (endShape.minZ + endShape.maxZ) * 0.5 - moved.z
+        };
+        double[] delta = {moved.x, moved.y, moved.z};
+        double[] min = {target.minX - hx, target.minY - hy, target.minZ - hz};
+        double[] max = {target.maxX + hx, target.maxY + hy, target.maxZ + hz};
+        double tMin = 0.0;
+        double tMax = 1.0;
+        for (int axis = 0; axis < 3; axis++) {
+            if (Math.abs(delta[axis]) < 1.0E-7) {
+                if (start[axis] < min[axis] || start[axis] > max[axis]) {
+                    return false;
+                }
+            } else {
+                double t1 = (min[axis] - start[axis]) / delta[axis];
+                double t2 = (max[axis] - start[axis]) / delta[axis];
+                if (t1 > t2) {
+                    double swap = t1;
+                    t1 = t2;
+                    t2 = swap;
+                }
+                tMin = Math.max(tMin, t1);
+                tMax = Math.min(tMax, t2);
+                if (tMin > tMax) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     @Override
@@ -1190,6 +1409,29 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
 
     public boolean isPilotCreative() {
         return getControllingPassenger() instanceof Player player && player.isCreative();
+    }
+
+    /**
+     * Whether this vehicle opts into mouse flight control. Off by default; fixed-wing aircraft
+     * turn it on in {@link AirplaneEntity}.
+     */
+    public boolean supportsMouseControl() {
+        return false;
+    }
+
+    /** Tick at which the mouse flight controller last actually ran (written by AircraftEntity). */
+    protected int lastMouseControlTick = -1000;
+
+    /**
+     * Whether the mouse controller ran within the last two ticks.
+     *
+     * <p>This is a safety net for add-on vehicles: if one overrides {@code updateController()}
+     * without calling {@code super}, the reticle control law never executes. Letting the camera
+     * take over anyway would leave the camera chasing the reticle while the airframe does not
+     * follow. Reporting "not live" here hands both the camera and the keyboard back to vanilla.
+     */
+    public boolean isMouseControlLive() {
+        return tickCount - lastMouseControlTick <= 2;
     }
 
     public double getZoom() {

@@ -22,7 +22,8 @@ public class KeyBindings {
     private static final boolean useMultiKeys = Config.getInstance().useCustomKeybindSystem && Main.MOD_LOADER.equals("fabric");
 
     public static final KeyMapping left, right, forward, backward, up, down, throttleUp, throttleDown, pull, push;
-    public static final KeyMapping dismount, boost, use, mouseControl, freeLook;
+    public static final KeyMapping dismount, boost, use, freeLook, openConfig;
+    public static final KeyMapping firePrimary, fireSecondary, fireSlot3, fireSlot4;
 
     static {
         left = newControlKey("control_left", GLFW.GLFW_KEY_A, () -> Minecraft.getInstance().options.keyLeft);
@@ -35,12 +36,22 @@ public class KeyBindings {
         throttleDown = newControlKey("control_throttle_down", GLFW.GLFW_KEY_LEFT_SHIFT, () -> Minecraft.getInstance().options.keyShift);
         pull = newControlKey("control_pull", GLFW.GLFW_KEY_S, () -> Minecraft.getInstance().options.keyDown);
         push = newControlKey("control_push", GLFW.GLFW_KEY_W, () -> Minecraft.getInstance().options.keyUp);
-        use = newControlKey("use", GLFW.GLFW_MOUSE_BUTTON_2, InputConstants.Type.MOUSE, () -> Minecraft.getInstance().options.keyUse);
+        // New binding ids and explicit defaults. The old "use" key may already be saved in
+        // options.txt as the previous default (RMB / unknown), which would override any new
+        // default, and the fallback mappings used InputConstants.UNKNOWN as their default, which
+        // shows as "not bound" in the controls screen.
+        use = newFixedKey("toggle_shooting", GLFW.GLFW_KEY_V, InputConstants.Type.KEYSYM);
+        firePrimary = newFixedKey("fire_slot_1", GLFW.GLFW_MOUSE_BUTTON_1, InputConstants.Type.MOUSE);
+        fireSecondary = newFixedKey("fire_slot_2", GLFW.GLFW_MOUSE_BUTTON_2, InputConstants.Type.MOUSE);
+        // Two extra weapon keys so four-slot aircraft can fire every slot in mouse shooting mode.
+        // Unbound by default; bind them in Controls if needed.
+        fireSlot3 = newFixedKey("fire_slot_3", GLFW.GLFW_KEY_UNKNOWN, InputConstants.Type.KEYSYM);
+        fireSlot4 = newFixedKey("fire_slot_4", GLFW.GLFW_KEY_UNKNOWN, InputConstants.Type.KEYSYM);
 
         dismount = newKey("dismount", GLFW.GLFW_KEY_R);
         boost = newKey("boost", GLFW.GLFW_KEY_B);
-        mouseControl = newKey("mouse_control", GLFW.GLFW_KEY_GRAVE_ACCENT);
         freeLook = newKey("free_look", GLFW.GLFW_KEY_LEFT_ALT);
+        openConfig = newKey("open_config", GLFW.GLFW_KEY_RIGHT_BRACKET);
     }
 
     private static KeyMapping newControlKey(String name, int defaultKey, Supplier<KeyMapping> fallback) {
@@ -52,6 +63,20 @@ public class KeyBindings {
         KeyMapping key = useMultiKeys
                 ? new MultiKeyMapping(translationKey, type, defaultKey, fallback, CATEGORY)
                 : new FallbackKeyMapping(translationKey, InputConstants.Type.KEYSYM, fallback, CATEGORY);
+        list.add(key);
+        return key;
+    }
+
+    /**
+     * Like {@link #newControlKey} but with a fixed default key instead of a vanilla fallback.
+     * Multi-key mode still gets a {@code MultiKeyMapping} so the key can be rebound in the custom
+     * key-binding screen.
+     */
+    private static KeyMapping newFixedKey(String name, int defaultKey, InputConstants.Type type) {
+        String translationKey = "key.immersive_aircraft." + (useMultiKeys ? "multi_" : "fallback_") + name;
+        KeyMapping key = useMultiKeys
+                ? new MultiKeyMapping(translationKey, type, defaultKey, () -> null, CATEGORY)
+                : new KeyMapping(translationKey, type, defaultKey, CATEGORY);
         list.add(key);
         return key;
     }

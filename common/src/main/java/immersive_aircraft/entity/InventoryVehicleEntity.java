@@ -425,6 +425,27 @@ public abstract class InventoryVehicleEntity extends DyeableVehicleEntity implem
         }
     }
 
+    /**
+     * Fires one weapon slot by its GUI ordinal: the slots are sorted by their absolute inventory
+     * index (the order the GUI shows them in) and the ordinal is applied to that order.
+     *
+     * <p>The index passed to {@code clientFire} is the position inside the slot's mount list, not
+     * the ordinal: the server resolves the weapon as {@code getWeapons().get(slot).get(index)}.
+     */
+    public void clientFireWeaponSlot(Entity entity, int ordinal) {
+        List<Integer> slots = new ArrayList<>(new TreeMap<>(getWeapons()).keySet());
+        if (ordinal < 0 || ordinal >= slots.size()) {
+            return;
+        }
+        List<Weapon> weapons = getWeapons().get(slots.get(ordinal));
+        for (int i = 0; i < weapons.size(); i++) {
+            Weapon weapon = weapons.get(i);
+            if (weapon.getOperator() == entity) {
+                weapon.clientFire(i);
+            }
+        }
+    }
+
     public boolean canFireWeapon(Entity passenger, int slot, int index) {
         List<Weapon> weapons = getWeapons().get(slot);
         return hasPassenger(passenger) && weapons != null && index >= 0 && index < weapons.size()

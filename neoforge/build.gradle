@@ -96,6 +96,8 @@ jar {
     from(rootProject.file("LICENSE")) {
         rename { "${it}_${project.name}" }
     }
+    // Release naming: IA-MouseFlight-v<version>-<mc version>-neoforge.jar
+    archiveFileName = "IA-MouseFlight-v${rootProject.mod_version}-${rootProject.minecraft_version}-${project.name}.jar"
 }
 
 publishing {

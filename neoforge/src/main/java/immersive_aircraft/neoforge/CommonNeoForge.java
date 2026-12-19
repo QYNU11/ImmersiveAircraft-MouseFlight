@@ -10,6 +10,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -19,7 +20,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 @Mod(Main.MOD_ID)
 public final class CommonNeoForge {
-    public CommonNeoForge(IEventBus modEventBus) {
+    public CommonNeoForge(IEventBus modEventBus, ModContainer modContainer) {
         Main.MOD_LOADER = "neoforge";
         CompatUtil.setModLoadedChecker(ModList.get()::isLoaded);
 
@@ -28,7 +29,7 @@ public final class CommonNeoForge {
         new CobaltFuelRegistryImpl();
         NeoForgeBusEvents.register();
         if (FMLEnvironment.getDist() == Dist.CLIENT) {
-            ClientNeoForge.register(modEventBus, networkHandler);
+            ClientNeoForge.register(modEventBus, networkHandler, modContainer);
         }
 
         DataLoaders.bootstrap();

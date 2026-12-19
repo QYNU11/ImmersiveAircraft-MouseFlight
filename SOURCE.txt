@@ -1,0 +1,17 @@
+Source code
+===========
+
+This build is licensed under GPL-3.0-only. Under that license, anyone who
+redistributes the binaries must also make the corresponding source code
+available.
+
+The complete source for this build is the single archive in the source/
+directory next to this file. It contains everything needed to rebuild both
+jars:
+
+    ./gradlew build
+
+Upstream project
+----------------
+https://github.com/Luke100000/ImmersiveAircraft
+(GPL-3.0-only, by Luke100000)

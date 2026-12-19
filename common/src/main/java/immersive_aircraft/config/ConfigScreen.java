@@ -2,6 +2,7 @@ package immersive_aircraft.config;
 
 import immersive_aircraft.Main;
 import immersive_aircraft.config.configEntries.BooleanConfigEntry;
+import immersive_aircraft.config.configEntries.EnumConfigEntry;
 import immersive_aircraft.config.configEntries.FloatConfigEntry;
 import immersive_aircraft.config.configEntries.IntegerConfigEntry;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
@@ -54,6 +55,8 @@ public class ConfigScreen {
                                 .setMin(entry.min())
                                 .setMax(entry.max())
                                 .build());
+                    } else if (annotation instanceof EnumConfigEntry entry) {
+                        addEnumEntry(general, entryBuilder, key, field, config, entry.value());
                     } else if (annotation instanceof BooleanConfigEntry entry) {
                         general.addEntry(entryBuilder.startBooleanToggle(Component.translatable(key), field.getBoolean(config))
                                 .setDefaultValue(entry.value())
@@ -73,5 +76,33 @@ public class ConfigScreen {
         }
 
         return builder.build();
+    }
+
+    /**
+     * Adds a selector for an enum field. Raw {@code Enum} types keep this generic over any enum
+     * without the caller having to name the type, which a {@code Class<? extends Enum<?>>} taken
+     * from an annotation cannot express.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void addEnumEntry(ConfigCategory category, ConfigEntryBuilder builder, String key,
+                                     Field field, JsonConfig config, Class<? extends Enum<?>> type)
+            throws IllegalAccessException {
+        Enum[] constants = (Enum[]) type.getEnumConstants();
+        Enum current = (Enum) field.get(config);
+        category.addEntry(builder.startSelector(Component.translatable(key), constants, current)
+                .setNameProvider(v -> Component.literal(label(v)))
+                .setDefaultValue(constants[0])
+                .setSaveConsumer(v -> {
+                    try {
+                        field.set(config, v);
+                    } catch (IllegalAccessException e) {
+                        throw new RuntimeException(e);
+                    }
+                })
+                .build());
+    }
+
+    private static String label(Object value) {
+        return value instanceof SpdUnit unit ? unit.label() : ((Enum<?>) value).name();
     }
 }

@@ -1,27 +1,41 @@
 package immersive_aircraft.neoforge;
 
 import immersive_aircraft.ClientMain;
+import immersive_aircraft.CompatUtil;
 import immersive_aircraft.Main;
 import immersive_aircraft.Renderer;
 import immersive_aircraft.WeaponRendererRegistry;
 import immersive_aircraft.client.AircraftInput;
 import immersive_aircraft.client.KeyBindings;
+import immersive_aircraft.config.Config;
+import immersive_aircraft.config.ConfigScreen;
 import immersive_aircraft.neoforge.cobalt.network.NetworkHandlerImpl;
 import immersive_aircraft.neoforge.cobalt.registration.CobaltFuelRegistryImpl;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 
 public final class ClientNeoForge {
     private static boolean firstLoad = true;
 
-    public static void register(IEventBus modEventBus, NetworkHandlerImpl networkHandler) {
+    public static void register(IEventBus modEventBus, NetworkHandlerImpl networkHandler, ModContainer modContainer) {
         AircraftInput.registerDefaults();
+
+        // Upstream only ships a Fabric ModMenu integration, so NeoForge had no config screen
+        // entry at all. Registering it from the mod constructor binds it to this container;
+        // doing it later (for example from FMLClientSetupEvent) would attach it to the wrong one.
+        if (CompatUtil.isModLoaded("cloth_config")) {
+            modContainer.registerExtensionPoint(IConfigScreenFactory.class,
+                    (container, parent) -> ConfigScreen.getScreen(Config.getInstance()));
+        }
+
         modEventBus.addListener(ClientNeoForge::data);
         modEventBus.addListener(ClientNeoForge::setup);
         modEventBus.addListener(ClientNeoForge::onKeyRegister);

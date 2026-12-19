@@ -13,6 +13,7 @@
     "client.EntityHitboxDebugRendererMixin", "client.GameRendererMixin", "client.GuiMixin",
     "client.HumanoidModelMixin", "client.KeyboardHandlerMixin", "client.KeyMappingAccessorMixin", "client.KeyMappingMixin", "client.LivingEntityRendererMixin",
     "client.LivingEntityRenderStateMixin",
+    "client.MinecraftMixin", "client.MouseHandlerMixin",
     "client.PlayerEntityRendererMixin", "client.ControllableHintsMixin", "client.MidnightControlsHintsMixin"
   ]
 }

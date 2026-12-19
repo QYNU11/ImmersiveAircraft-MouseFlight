@@ -1,16 +1,9 @@
+// The mod reports "<upstream>+<fork release>" (e.g. 1.7.0+1.5.4-Beta). The '+' matters: Forge and
+// NeoForge use Maven versioning, where a '-' suffix is a pre-release (1.7.0-1.5.4 < 1.7.0) and
+// Fabric uses semver, which ignores build metadata (1.7.0+1.5.4 == 1.7.0). With '+' the version
+// satisfies an add-on's ">=1.7.0" on all loaders while still identifying the fork build.
 def getAppVersion = { ->
-    try {
-        def proc = new ProcessBuilder("git", "tag", "--points-at", "HEAD")
-                .directory(rootProject.projectDir)
-                .redirectErrorStream(true)
-                .start()
-        def tag = proc.inputStream.getText("UTF-8").trim()
-        proc.waitFor()
-        return tag.endsWith("+${rootProject.minecraft_version}") ? tag : "${rootProject.minecraft_version}-SNAPSHOT"
-    } catch (Exception e) {
-        println "Warning: ${e.message}, is git installed?"
-        return "${rootProject.minecraft_version}-DEV"
-    }
+    return "${rootProject.upstream_version}+${rootProject.mod_version}"
 }
 
 allprojects {
