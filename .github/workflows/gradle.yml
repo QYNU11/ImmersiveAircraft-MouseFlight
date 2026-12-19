@@ -1,6 +1,6 @@
 name: Build
 
-# Fork CI: build both loaders on every push / pull request, and attach the jars to a
+# Fork CI (1.21.1): build both loaders on every push / pull request, and attach the jars to a
 # GitHub Release when a tag is pushed.
 #
 # It deliberately does NOT publish to Modrinth / CurseForge, and it does not publish to a
@@ -55,8 +55,8 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           for loader in fabric neoforge; do
-            # The main artefact is the only jar that is neither a sources jar nor a dev build.
-            jar=$(find "$loader/build/libs" -maxdepth 1 -name '*.jar' \
+            # The main artefact is IA-MouseFlight-v<version>-1.21.1-<loader>.jar; skip sources/dev/shadow jars.
+            jar=$(find "$loader/build/libs" -maxdepth 1 -name 'IA-MouseFlight-*.jar' \
                   ! -name '*-sources*' ! -name '*-dev*' ! -name '*-shadow*' | head -n 1)
             if [ -z "$jar" ]; then
               echo "::error::No jar produced for $loader"
