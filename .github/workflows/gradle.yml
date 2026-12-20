@@ -54,7 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          for loader in fabric neoforge; do
+          for loader in fabric forge; do
             # The main artefact is IA-MouseFlight-v<version>-1.21.1-<loader>.jar; skip sources/dev/shadow jars.
             jar=$(find "$loader/build/libs" -maxdepth 1 -name 'IA-MouseFlight-*.jar' \
                   ! -name '*-sources*' ! -name '*-dev*' ! -name '*-shadow*' | head -n 1)
