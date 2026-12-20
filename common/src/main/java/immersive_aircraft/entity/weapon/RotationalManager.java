@@ -60,7 +60,7 @@ public class RotationalManager {
         // player rotation. Neither camera variant carries a roll of its own here: the third-person
         // camera keeps the horizon level and the first-person one is locked to the nose, so the
         // matrix is built from the angles alone.
-        if (MouseFlight.cameraOverridden(vehicle)) {
+        if (vehicle.level().isClientSide() && MouseFlight.cameraOverridden(vehicle)) {
             if (MouseFlight.lockToNose()) {
                 camera.rotate(Axis.XP.rotationDegrees(vehicle.getViewXRot(1.0f)));
                 camera.rotate(Axis.YP.rotationDegrees(vehicle.getViewYRot(1.0f) + 180.0f));

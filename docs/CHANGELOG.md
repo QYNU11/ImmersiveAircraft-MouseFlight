@@ -298,3 +298,4 @@ fork while the suffix identifies the build. Releases are tagged `IA-MouseFlight-
 | Version | Notes |
 |---|---|
 | v1.5.4-Beta | First 26.2 release (Fabric + NeoForge port of the 1.21.1 v1.5.4-Beta feature set): mouse flight, reticle/CCIP and flight HUD, afterburner/throttle fixes, mouse shooting open to all aircraft with 4-slot keys, better collision, better damage particles, unpowered glide, bank angle sync |
+| v1.5.5 | Fixed a potential crash issue on dedicated servers |
