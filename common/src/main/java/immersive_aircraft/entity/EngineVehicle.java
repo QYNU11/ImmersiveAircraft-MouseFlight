@@ -40,6 +40,7 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
     protected static final EntityDataAccessor<Float> ENGINE = SynchedEntityData.defineId(EngineVehicle.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> UTILIZATION = SynchedEntityData.defineId(EngineVehicle.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> LOW_ON_FUEL = SynchedEntityData.defineId(EngineVehicle.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> FUEL_TICKS = SynchedEntityData.defineId(EngineVehicle.class, EntityDataSerializers.INT);
 
     public final InterpolatedFloat engineRotation = new InterpolatedFloat();
     public final InterpolatedFloat enginePower = new InterpolatedFloat(20.0f);
@@ -119,6 +120,7 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
         entityData.define(ENGINE, 0.0f);
         entityData.define(UTILIZATION, 0.0f);
         entityData.define(LOW_ON_FUEL, false);
+        entityData.define(FUEL_TICKS, -1);
     }
 
     @Override
@@ -186,6 +188,9 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
             }
         } else {
             lastFuelState = FuelState.NEVER;
+        }
+        if (!level().isClientSide) {
+            updateFuelTicks();
         }
 
         mainWarning = Math.max(0, mainWarning - 1);
@@ -342,6 +347,49 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
             entityData.set(UTILIZATION, utilization);
             return utilization;
         }
+    }
+
+    /** Remaining burn ticks at the current throttle, or -1 when fuel is not consumed. */
+    public int getFuelTicks() {
+        return entityData.get(FUEL_TICKS);
+    }
+
+    /**
+     * Server side: sync the remaining burn time at the current throttle for the HUD.
+     *
+     * <p>Expected consumption is linear in the throttle ({@code getFuelConsumption()}). For each
+     * boiler slot the remaining time covers the buffered fuel ({@code fuel[i]}) <b>and</b> every
+     * unburned fuel item still stacked in that slot (the buffer only holds about one item at a
+     * time; {@code refuel} keeps pulling from the stack as it drains). Boilers burn in parallel,
+     * so the engine lasts as long as the slot with the most remaining fuel.
+     */
+    private void updateFuelTicks() {
+        int ticks;
+        if (fuel.length == 0 || Config.getInstance().fuelConsumption == 0
+                || (!Config.getInstance().burnFuelInCreative && isPilotCreative())) {
+            ticks = -1;
+        } else {
+            float consumption = getFuelConsumption();
+            if (consumption <= 0.0f) {
+                ticks = -1;
+            } else {
+                List<SlotDescription> slots = getInventoryDescription().getSlots(VehicleInventoryDescription.BOILER);
+                long maxFuel = 0;
+                for (int i = 0; i < fuel.length; i++) {
+                    long remainingFuel = fuel[i];
+                    if (i < slots.size()) {
+                        ItemStack stack = getInventory().getItem(slots.get(i).index());
+                        if (!stack.isEmpty()) {
+                            remainingFuel += (long) Utils.getFuelTime(stack) * stack.getCount();
+                        }
+                    }
+                    maxFuel = Math.max(maxFuel, remainingFuel);
+                }
+                double remaining = maxFuel / (double) consumption;
+                ticks = remaining >= Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) Math.floor(remaining);
+            }
+        }
+        entityData.set(FUEL_TICKS, ticks);
     }
 
     public void emitSmokeParticle(float x, float y, float z, float nx, float ny, float nz) {

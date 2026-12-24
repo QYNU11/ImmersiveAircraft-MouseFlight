@@ -186,10 +186,10 @@ fork's own tags silently produced `-SNAPSHOT`. Two properties now cover it:
 
 ```properties
 upstream_version=1.7.0   # what add-ons compare against
-mod_version=1.5.4-Beta   # fork release: artefact name, git tag, and build metadata
+mod_version=1.5.6   # fork release: artefact name, git tag, and build metadata
 ```
 
-The mod reports `<upstream>+<fork release>` (here `1.7.0+1.5.4-Beta`), so add-ons with a dependency
+The mod reports `<upstream>+<fork release>` (here `1.7.0+1.5.6`), so add-ons with a dependency
 range on `immersive_aircraft` keep accepting the fork while the suffix identifies the build. The
 `+` is load-bearing: Maven treats a `-` suffix as a pre-release (`1.7.0-1.1.3 < 1.7.0`) and Fabric's
 semver ignores build metadata (`1.7.0+1.1.3 == 1.7.0`); measured against maven-artifact 3.9.1 and
@@ -251,14 +251,16 @@ commented out at the bottom of the file, with a note to create your own project 
 | v1.1.3-Beta | Mouse shooting: LMB/RMB fire weapon slots 1/2, toggle key V, version reported as `<upstream>+<fork>` |
 | v1.2.3-Beta | Basic mouse shooting release (unbound key defaults fixed, vanilla clicks blocked, toggle hint) |
 | v1.5.4-Beta | Better collision (+0.1.0), better damage particles (+0.1.0), unpowered glide (+0.1.0), mouse shooting mode kept across landing (+0.0.1) |
+| v1.5.5 | Dedicated-server fix: guard the mouse flight camera check in weapon aiming (`MouseFlight.cameraOverridden` / `RotationalManager.getCamera`) (+0.0.1) |
+| v1.5.6 | Free look keeps mouse shooting active (all branches); 1.20.1 gains seat switching with Ctrl + 1-9; flight HUD gains a FUEL row with remaining burn time (flashes red below 3 minutes) (+0.0.1) |
 
 Releases are named **`IA-MouseFlight-v<mod_version>-<mc version>-<platform>`**, for example
-`IA-MouseFlight-v1.5.4-Beta-1.21.1-neoforge.jar`. The mod itself reports
-`1.7.0+1.5.4-Beta`, so add-ons declaring a dependency range on `immersive_aircraft` keep accepting
+`IA-MouseFlight-v1.5.6-1.21.1-neoforge.jar`. The mod itself reports
+`1.7.0+1.5.6`, so add-ons declaring a dependency range on `immersive_aircraft` keep accepting
 the fork.
 
 The Minecraft version is part of the file name because both branches of this fork share one release
-number, so `v1.5.4-Beta-fabric.jar` alone would be ambiguous.
+number, so `v1.5.6-fabric.jar` alone would be ambiguous.
 
 Both values come from `gradle.properties`. Upstream read `git tag --points-at HEAD`, which fell back
 to `-SNAPSHOT` whenever the tag did not match its own `+<mc version>` convention — and silently, so

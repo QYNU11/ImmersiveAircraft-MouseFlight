@@ -145,7 +145,7 @@ public class ClientMain {
             // charge; otherwise the original single-key salvo stays in place.
             boolean mouseShootingAvailable = Config.getInstance().mouseFlightShooting
                     && CompatUtil.isModLoaded("warfare_wings");
-            boolean canShoot = mouseShootingAvailable && MouseFlight.cameraOverridden(vehicle);
+            boolean canShoot = mouseShootingAvailable && MouseFlight.inMouseFlight(vehicle);
 
             if (!mouseShootingAvailable) {
                 mouseShooting = false;

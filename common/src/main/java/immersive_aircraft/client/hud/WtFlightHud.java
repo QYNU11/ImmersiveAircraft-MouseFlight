@@ -58,6 +58,8 @@ public final class WtFlightHud {
     private static final int COLOR = FastColor.ARGB32.color(255, 255, 255, 255);
     /** Colour of the throttle reading and the WEP tag while the afterburner is lit. */
     private static final int WEP_COLOR = FastColor.ARGB32.color(255, 255, 88, 88);
+    /** Colour of the FUEL reading while it flashes below three minutes. */
+    private static final int FUEL_WARN_COLOR = FastColor.ARGB32.color(255, 255, 88, 88);
 
     /** Distance from the left and top screen edges, in GUI pixels. */
     private static final int X = 15;
@@ -77,6 +79,7 @@ public final class WtFlightHud {
     private static final Component L_SPD = Component.literal("SPD").withStyle(STYLE);
     private static final Component L_ALT = Component.literal("ALT").withStyle(STYLE);
     private static final Component L_RALT = Component.literal("RALT").withStyle(STYLE);
+    private static final Component L_FUEL = Component.literal("FUEL").withStyle(STYLE);
     private static final Component TAG_WEP = Component.literal("WEP").withStyle(STYLE);
 
     // -- Cached once per 24 Hz refresh -------------------------------------------
@@ -84,12 +87,15 @@ public final class WtFlightHud {
     private static Component spdText = Component.empty();
     private static Component altText = Component.empty();
     private static Component raltText = Component.empty();
+    private static Component fuelText = Component.empty();
     private static int thrColor = COLOR;
+    private static int fuelColor = COLOR;
     private static boolean wepLit;
     private static int thrWidth;
     private static int spdWidth;
     private static int altWidth;
     private static int raltWidth;
+    private static int fuelWidth;
 
     private static double altSmooth = Double.NaN;
     private static double raltSmooth = Double.NaN;
@@ -130,6 +136,7 @@ public final class WtFlightHud {
         draw(graphics, font, L_SPD, spdText, spdWidth, Y + LINE, COLOR);
         draw(graphics, font, L_ALT, altText, altWidth, Y + LINE * 2, COLOR);
         draw(graphics, font, L_RALT, raltText, raltWidth, Y + LINE * 3, COLOR);
+        draw(graphics, font, L_FUEL, fuelText, fuelWidth, Y + LINE * 4, fuelColor);
 
         // The tag sits to the right of the number so the reading itself never shifts.
         if (wepLit) {
@@ -160,11 +167,22 @@ public final class WtFlightHud {
         spdText = speed(vehicle.getDeltaMovement().length() * 20.0);
         altText = value(alt);
         raltText = value(ralt);
+        int fuelTicks = vehicle.getFuelTicks();
+        if (fuelTicks < 0) {
+            fuelText = Component.literal("--:--").withStyle(STYLE);
+            fuelColor = COLOR;
+        } else {
+            int seconds = fuelTicks / 20;
+            fuelText = Component.literal(String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)).withStyle(STYLE);
+            // Below three minutes the reading flashes red once per second: 3:00 red, 2:59 normal, 2:58 red...
+            fuelColor = seconds <= 180 && seconds % 2 == 0 ? FUEL_WARN_COLOR : COLOR;
+        }
 
         thrWidth = font.width(thrText);
         spdWidth = font.width(spdText);
         altWidth = font.width(altText);
         raltWidth = font.width(raltText);
+        fuelWidth = font.width(fuelText);
     }
 
     private static Component value(int v) {
