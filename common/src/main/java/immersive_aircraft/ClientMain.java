@@ -145,7 +145,7 @@ public class ClientMain {
             // the config option and mouse flight actually being in charge; otherwise the original
             // single-key salvo stays in place.
             boolean mouseShootingAvailable = Config.getInstance().mouseFlightShooting;
-            boolean canShoot = mouseShootingAvailable && MouseFlight.cameraOverridden(vehicle);
+            boolean canShoot = mouseShootingAvailable && MouseFlight.inMouseFlight(vehicle);
 
             if (!mouseShootingAvailable) {
                 mouseShooting = false;

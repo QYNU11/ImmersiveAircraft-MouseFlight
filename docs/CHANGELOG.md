@@ -17,9 +17,9 @@ file only covers what is specific to 26.2 and the fork features ported to it.
 | NeoForge | 26.2.0.88 |
 | Cloth Config | 26.2.155 (optional, only for the in-game config screen) |
 | ModMenu | 20.0.2 (optional, Fabric config screen entry) |
-| Mod version | `1.7.0+1.5.4-Beta` (`<upstream>+<fork release>`) |
+| Mod version | `1.7.0+1.5.6` (`<upstream>+<fork release>`) |
 
-Artefacts: `IA-MouseFlight-v1.5.4-Beta-26.2-fabric.jar`, `IA-MouseFlight-v1.5.4-Beta-26.2-neoforge.jar`.
+Artefacts: `IA-MouseFlight-v1.5.6-26.2-fabric.jar`, `IA-MouseFlight-v1.5.6-26.2-neoforge.jar`.
 
 ---
 
@@ -284,12 +284,12 @@ export JAVA_HOME=/path/to/jdk25
 ```
 
 Outputs (release names):
-- `fabric/build/libs/IA-MouseFlight-v1.5.4-Beta-26.2-fabric.jar`
-- `neoforge/build/libs/IA-MouseFlight-v1.5.4-Beta-26.2-neoforge.jar`
+- `fabric/build/libs/IA-MouseFlight-v1.5.6-26.2-fabric.jar`
+- `neoforge/build/libs/IA-MouseFlight-v1.5.6-26.2-neoforge.jar`
 
-Version comes from `gradle.properties` (`upstream_version=1.7.0`, `mod_version=1.5.4-Beta`); the mod
-reports `1.7.0+1.5.4-Beta` so add-on dependency ranges on `immersive_aircraft` keep accepting the
-fork while the suffix identifies the build. Releases are tagged `IA-MouseFlight-v1.5.4-Beta`.
+Version comes from `gradle.properties` (`upstream_version=1.7.0`, `mod_version=1.5.6`); the mod
+reports `1.7.0+1.5.6` so add-on dependency ranges on `immersive_aircraft` keep accepting the
+fork while the suffix identifies the build. Releases are tagged `IA-MouseFlight-v1.5.6`.
 
 ---
 
@@ -298,4 +298,5 @@ fork while the suffix identifies the build. Releases are tagged `IA-MouseFlight-
 | Version | Notes |
 |---|---|
 | v1.5.4-Beta | First 26.2 release (Fabric + NeoForge port of the 1.21.1 v1.5.4-Beta feature set): mouse flight, reticle/CCIP and flight HUD, afterburner/throttle fixes, mouse shooting open to all aircraft with 4-slot keys, better collision, better damage particles, unpowered glide, bank angle sync |
-| v1.5.5 | Fixed a potential crash issue on dedicated servers |
+| v1.5.5 | Dedicated-server fix: guard the mouse flight camera check in weapon aiming (`MouseFlight.cameraOverridden` / `RotationalManager.getCamera`) (+0.0.1) |
+| v1.5.6 | Free look keeps mouse shooting active (all branches); 1.20.1 gains seat switching with Ctrl + 1-9; flight HUD gains a FUEL row with remaining burn time (flashes red below 3 minutes) (+0.0.1) |

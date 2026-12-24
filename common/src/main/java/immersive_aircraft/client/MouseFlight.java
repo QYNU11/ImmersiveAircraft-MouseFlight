@@ -233,11 +233,21 @@ public final class MouseFlight {
      * runs, and letting the camera chase the reticle anyway would leave the aircraft behind.
      */
     public static boolean cameraOverridden(VehicleEntity vehicle) {
-        // Weapon aiming calls this from the vehicle tick, which also runs on a dedicated server.
-        // There is no client there (and net.minecraft.client.Minecraft is not on the server
-        // classpath), so bail out before touching the client singleton.
+        if (freeLook) return false;
+        return inMouseFlight(vehicle);
+    }
+
+    /**
+     * Whether mouse flight is in charge of the vehicle, ignoring free look.
+     *
+     * <p>Free look hands the camera back to the vanilla one, but the aircraft is still flown by
+     * mouse flight and mouse shooting may keep firing (aiming along the free-look view). Weapon
+     * aiming calls this from the vehicle tick, which also runs on a dedicated server, so bail out
+     * before touching the client singleton.
+     */
+    public static boolean inMouseFlight(VehicleEntity vehicle) {
         if (!vehicle.level().isClientSide()) return false;
-        if (!enabled() || freeLook) return false;
+        if (!enabled()) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc == null) return false;
         Player player = mc.player;
