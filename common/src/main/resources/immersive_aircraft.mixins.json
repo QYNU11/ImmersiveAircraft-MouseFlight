@@ -10,7 +10,7 @@
   "client": [
     "client.AbstractClientPlayerMixin", "client.CameraMixin", "client.ClientPlayerEntityMixin",
     "client.ClientPlayerInteractionManagerMixin", "client.ClientPlayNetworkHandlerMixin",
-    "client.EntityRenderDispatcherMixin", "client.GameRendererMixin", "client.KeyMappingAccessorMixin",
+    "client.EntityRenderDispatcherMixin", "client.GameRendererMixin", "client.KeyMappingAccessorMixin", "client.KeyboardHandlerMixin",
     "client.KeyMappingMixin", "client.LivingEntityRendererMixin", "client.MinecraftMixin", "client.MouseHandlerMixin",
     "client.PlayerEntityRendererMixin"
   ]

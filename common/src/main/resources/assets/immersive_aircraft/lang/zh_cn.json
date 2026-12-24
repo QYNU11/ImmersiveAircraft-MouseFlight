@@ -150,5 +150,7 @@
   "immersive_aircraft.upgrade.stabilizer": "%s%% 稳定性",
   "immersive_aircraft.upgrade.dials": "机械仪表盘",
   "immersive_aircraft.upgrade.hud": "电子仪表盘",
-  "immersive_aircraft.tooltip.inventory": "包含 %s 件物品。"
+  "immersive_aircraft.tooltip.inventory": "包含 %s 件物品。",
+  "immersive_aircraft.seat_selected": "座位 %s",
+  "immersive_aircraft.seat_controls": "Ctrl + 1-9 更改座位"
 }

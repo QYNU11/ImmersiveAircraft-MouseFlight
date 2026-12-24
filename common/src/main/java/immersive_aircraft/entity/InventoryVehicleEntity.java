@@ -152,9 +152,9 @@ public abstract class InventoryVehicleEntity extends DyeableVehicleEntity implem
     public InteractionResult interact(Player player, InteractionHand hand) {
         if (getHealth() >= 1.0) {
             if (!player.level().isClientSide && player.isSecondaryUseActive() && !isPassengerOfSameVehicle(player)) {
-                Entity primaryPassenger = getFirstPassenger();
+                Entity primaryPassenger = getPassengerInSeat(0);
                 if (primaryPassenger != null) {
-                    // Kick out the first passenger
+                    // Kick out the pilot
                     primaryPassenger.stopRiding();
                 } else {
                     // Open inventory instead

@@ -63,7 +63,9 @@ import org.joml.Vector4f;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Abstract vehicle, which handles player input, collisions, passengers and destruction
@@ -81,6 +83,7 @@ public abstract class VehicleEntity extends Entity {
     protected final boolean canExplodeOnCrash;
 
     protected static final EntityDataAccessor<Integer> BOOST = SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<CompoundTag> SEAT_ASSIGNMENTS = SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.COMPOUND_TAG);
 
     protected int interpolationSteps;
     protected int lastTriedToExit;
@@ -113,6 +116,8 @@ public abstract class VehicleEntity extends Entity {
     public boolean adaptPlayerRotation = true;
     private int drowning;
     private int inFireDamageCooldown;
+    private int previousSeatCapacity = -1;
+    private boolean seatsNeedReconciliation;
 
     /**
      * Bank angle. Only the side that flies the aircraft can derive it from the control input, so
@@ -171,6 +176,129 @@ public abstract class VehicleEntity extends Entity {
         return getVehicleData().getPassengerPositions().size();
     }
 
+    @Nullable
+    public PositionDescriptor getPassengerPosition(Entity passenger) {
+        int layoutSize = 0;
+        for (Entity rider : getPassengers()) {
+            layoutSize = Math.max(layoutSize, getSeatIndex(rider) + 1);
+        }
+        int seat = getSeatIndex(passenger);
+        if (layoutSize <= 0 || seat < 0) return null;
+        List<List<PositionDescriptor>> positions = getVehicleData().getPassengerPositions();
+        if (layoutSize > positions.size()) return null;
+        List<PositionDescriptor> layout = positions.get(layoutSize - 1);
+        return seat < layout.size() ? layout.get(seat) : null;
+    }
+
+    public int getSeatIndex(Entity passenger) {
+        if (!hasPassenger(passenger)) return -1;
+
+        CompoundTag seats = entityData.get(SEAT_ASSIGNMENTS);
+        String key = passenger.getStringUUID();
+        if (!seats.contains(key, Tag.TAG_INT)) return -1;
+
+        int seat = seats.getInt(key);
+        return seat >= 0 && seat < getPassengerSpace() ? seat : -1;
+    }
+
+    @Nullable
+    public Entity getPassengerInSeat(int seatIndex) {
+        if (seatIndex < 0 || seatIndex >= getPassengerSpace()) return null;
+
+        for (Entity passenger : getPassengers()) {
+            if (getSeatIndex(passenger) == seatIndex) {
+                return passenger;
+            }
+        }
+        return null;
+    }
+
+    public boolean changeSeat(Player player, int targetSeat) {
+        if (level().isClientSide || player.getVehicle() != this || targetSeat < 0 || targetSeat >= getPassengerSpace()) {
+            return false;
+        }
+
+        int currentSeat = getSeatIndex(player);
+        if (currentSeat < 0 || currentSeat == targetSeat) return false;
+
+        Entity occupant = getPassengerInSeat(targetSeat);
+        CompoundTag seats = entityData.get(SEAT_ASSIGNMENTS).copy();
+        seats.putInt(player.getStringUUID(), targetSeat);
+        if (occupant != null) {
+            seats.putInt(occupant.getStringUUID(), currentSeat);
+        }
+        entityData.set(SEAT_ASSIGNMENTS, seats);
+
+        player.displayClientMessage(Component.translatable("immersive_aircraft.seat_selected", targetSeat + 1), true);
+        if (occupant instanceof Player otherPlayer) {
+            otherPlayer.displayClientMessage(Component.translatable("immersive_aircraft.seat_selected", currentSeat + 1), true);
+        }
+        return true;
+    }
+
+    @Override
+    protected void addPassenger(@NotNull Entity passenger) {
+        super.addPassenger(passenger);
+        if (level().isClientSide || getSeatIndex(passenger) >= 0) return;
+
+        CompoundTag seats = entityData.get(SEAT_ASSIGNMENTS).copy();
+        Set<Integer> occupiedSeats = new HashSet<>();
+        for (String key : seats.getAllKeys()) {
+            occupiedSeats.add(seats.getInt(key));
+        }
+
+        int seat = findFreeSeat(passenger, occupiedSeats);
+        if (seat >= 0) {
+            seats.putInt(passenger.getStringUUID(), seat);
+            entityData.set(SEAT_ASSIGNMENTS, seats);
+        } else {
+            seatsNeedReconciliation = true;
+        }
+    }
+
+    @Override
+    protected void removePassenger(@NotNull Entity passenger) {
+        super.removePassenger(passenger);
+        if (level().isClientSide) return;
+
+        CompoundTag seats = entityData.get(SEAT_ASSIGNMENTS).copy();
+        seats.remove(passenger.getStringUUID());
+        entityData.set(SEAT_ASSIGNMENTS, seats);
+    }
+
+    private void reconcilePassengerSeats() {
+        CompoundTag seats = new CompoundTag();
+        Set<Integer> occupiedSeats = new HashSet<>();
+        for (Entity passenger : getPassengers()) {
+            int seat = getSeatIndex(passenger);
+            if (seat >= 0 && occupiedSeats.add(seat)) {
+                seats.putInt(passenger.getStringUUID(), seat);
+            }
+        }
+
+        for (Entity passenger : getPassengers()) {
+            String key = passenger.getStringUUID();
+            if (seats.contains(key, Tag.TAG_INT)) continue;
+
+            int seat = findFreeSeat(passenger, occupiedSeats);
+            if (seat >= 0) {
+                occupiedSeats.add(seat);
+                seats.putInt(key, seat);
+            }
+        }
+        entityData.set(SEAT_ASSIGNMENTS, seats);
+    }
+
+    private int findFreeSeat(Entity passenger, Set<Integer> occupiedSeats) {
+        int firstSeat = passenger instanceof Player ? 0 : 1;
+        for (int seat = firstSeat; seat < getPassengerSpace(); seat++) {
+            if (!occupiedSeats.contains(seat)) {
+                return seat;
+            }
+        }
+        return getPassengerSpace() > 0 && !occupiedSeats.contains(0) ? 0 : -1;
+    }
+
     public VehicleEntity(EntityType<? extends VehicleEntity> entityType, Level world, boolean canExplodeOnCrash) {
         super(entityType, world);
 
@@ -214,6 +342,7 @@ public abstract class VehicleEntity extends Entity {
         entityData.define(DATA_HEALTH, 1.0f);
         entityData.define(ROLL, 0.0f);
         entityData.define(BOOST, 0);
+        entityData.define(SEAT_ASSIGNMENTS, new CompoundTag());
     }
 
     @Override
@@ -441,6 +570,12 @@ public abstract class VehicleEntity extends Entity {
 
     @Override
     public void tick() {
+        if (!level().isClientSide && (seatsNeedReconciliation || previousSeatCapacity != getPassengerSpace())) {
+            reconcilePassengerSeats();
+            previousSeatCapacity = getPassengerSpace();
+            seatsNeedReconciliation = false;
+        }
+
         if (tickCount % 10 == 0) {
             secondLastX = lastX;
             secondLastY = lastY;
@@ -511,7 +646,7 @@ public abstract class VehicleEntity extends Entity {
             boolean bl = !level().isClientSide && !(getControllingPassenger() instanceof Player);
             for (Entity entity : list) {
                 if (entity.hasPassenger(this)) continue;
-                if (bl && getPassengers().size() < (getPassengerSpace() - 1) && !entity.isPassenger() && entity.getBbWidth() < getBbWidth() && entity instanceof LivingEntity && AutoEnterRules.canAutoEnter(entity.getType())) {
+                if (bl && !entity.isPassenger() && entity.getBbWidth() < getBbWidth() && entity instanceof LivingEntity && AutoEnterRules.canAutoEnter(entity.getType())) {
                     entity.startRiding(this);
                 }
             }
@@ -688,7 +823,7 @@ public abstract class VehicleEntity extends Entity {
         }
 
         //controls
-        Entity pilot = getPassengers().get(0);
+        Entity pilot = getControllingPassenger();
         if (pilot instanceof Player player && player.isLocalPlayer()) {
             // Keyboard input is always sampled. Mouse flight takes over the attitude in
             // AircraftEntity#updateController and never consumes these values; sampling them
@@ -748,41 +883,40 @@ public abstract class VehicleEntity extends Entity {
 
         Matrix4f transform = getVehicleTransform();
 
-        int size = getPassengers().size() - 1;
-        List<List<PositionDescriptor>> positions = getVehicleData().getPassengerPositions();
-        if (size < positions.size()) {
-            int i = getPassengers().indexOf(passenger);
-            if (i >= 0 && i < positions.get(size).size()) {
-                PositionDescriptor positionDescriptor = positions.get(size).get(i);
+        PositionDescriptor positionDescriptor = getPassengerPosition(passenger);
+        if (positionDescriptor != null) {
+            int layoutSize = 0;
+            for (Entity rider : getPassengers()) {
+                layoutSize = Math.max(layoutSize, getSeatIndex(rider) + 1);
+            }
 
-                float x = positionDescriptor.x();
-                float y = positionDescriptor.y();
-                float z = positionDescriptor.z();
+            float x = positionDescriptor.x();
+            float y = positionDescriptor.y();
+            float z = positionDescriptor.z();
 
-                //animals are thicc
-                if (passenger instanceof Animal) {
-                    z += 0.2f;
-                }
+            //animals are thicc
+            if (passenger instanceof Animal) {
+                z += 0.2f;
+            }
 
-                y += (float) passenger.getMyRidingOffset();
+            y += (float) passenger.getMyRidingOffset();
 
-                Vector4f worldPosition = transformPosition(transform, x, y, z);
+            Vector4f worldPosition = transformPosition(transform, x, y, z);
 
-                passenger.setPos(worldPosition.x, worldPosition.y, worldPosition.z);
+            passenger.setPos(worldPosition.x, worldPosition.y, worldPosition.z);
 
-                if (adaptPlayerRotation) {
-                    passenger.setYRot(passenger.getYRot() + (getYRot() - yRotO));
-                    passenger.setYHeadRot(passenger.getYHeadRot() + (getYRot() - yRotO));
-                }
+            if (adaptPlayerRotation) {
+                passenger.setYRot(passenger.getYRot() + (getYRot() - yRotO));
+                passenger.setYHeadRot(passenger.getYHeadRot() + (getYRot() - yRotO));
+            }
 
-                positionUpdater.accept(passenger, worldPosition.x, worldPosition.y, worldPosition.z);
+            positionUpdater.accept(passenger, worldPosition.x, worldPosition.y, worldPosition.z);
 
-                copyEntityData(passenger);
-                if (passenger instanceof Animal animal && size > 1) {
-                    int angle = passenger.getId() % 2 == 0 ? 90 : 270;
-                    passenger.setYBodyRot(animal.yBodyRot + (float) angle);
-                    passenger.setYHeadRot(passenger.getYHeadRot() + (float) angle);
-                }
+            copyEntityData(passenger);
+            if (passenger instanceof Animal animal && layoutSize > 2) {
+                int angle = passenger.getId() % 2 == 0 ? 90 : 270;
+                passenger.setYBodyRot(animal.yBodyRot + (float) angle);
+                passenger.setYHeadRot(passenger.getYHeadRot() + (float) angle);
             }
         }
     }
@@ -846,10 +980,14 @@ public abstract class VehicleEntity extends Entity {
     @Override
     protected void addAdditionalSaveData(@NotNull CompoundTag tag) {
         tag.putFloat("VehicleHealth", getHealth());
+        tag.put("SeatAssignments", entityData.get(SEAT_ASSIGNMENTS).copy());
     }
 
     @Override
     protected void readAdditionalSaveData(@NotNull CompoundTag tag) {
+        entityData.set(SEAT_ASSIGNMENTS, tag.getCompound("SeatAssignments").copy());
+        // Saved riders are attached after the vehicle's own NBT has been read.
+        seatsNeedReconciliation = true;
         if (tag.contains("VehicleHealth")) {
             setHealth(tag.getFloat("VehicleHealth"));
         }
@@ -1082,23 +1220,32 @@ public abstract class VehicleEntity extends Entity {
 
     @Override
     protected boolean canAddPassenger(@NotNull Entity passenger) {
-        return getPassengers().size() < getPassengerSpace() && !isEyeInFluid(FluidTags.WATER);
+        if (getPassengers().size() >= getPassengerSpace() || isEyeInFluid(FluidTags.WATER)) {
+            return false;
+        }
+
+        int firstSeat = passenger instanceof Player ? 0 : 1;
+        for (int seat = firstSeat; seat < getPassengerSpace(); seat++) {
+            if (getPassengerInSeat(seat) == null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
     @Nullable
     public LivingEntity getControllingPassenger() {
-        if (getFirstPassenger() instanceof LivingEntity le) {
+        if (getPassengerInSeat(0) instanceof LivingEntity le) {
             return le;
-        } else {
-            return super.getControllingPassenger();
         }
+        return null;
     }
 
     @Nullable
     public Entity getGunner(int offset) {
-        List<Entity> passengers = getPassengers();
-        return passengers.isEmpty() ? null : passengers.get(Math.max(0, passengers.size() - 1 - offset));
+        Entity gunner = getPassengerInSeat(Math.max(0, getPassengerSpace() - 1 - offset));
+        return gunner != null ? gunner : getControllingPassenger();
     }
 
     public void setInputs(float x, float y, float z) {

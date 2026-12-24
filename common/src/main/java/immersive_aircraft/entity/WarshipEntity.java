@@ -83,19 +83,16 @@ public class WarshipEntity extends AirshipEntity {
     }
 
     public Entity getTurretGunner() {
-        List<Entity> passengers = getPassengers();
-        if (passengers.size() >= 2) {
-            return passengers.get(1);
-        } else {
-            return null;
-        }
+        return getPassengerInSeat(1);
     }
 
     public boolean isTurretGunner(Entity entity) {
-        return getTurretGunner() == entity;
+        return entity != null && getTurretGunner() == entity;
     }
 
     public void positionRider(@NotNull Entity passenger, @NotNull MoveFunction positionUpdater) {
+        if (!hasPassenger(passenger)) return;
+
         Matrix4f transform = getVehicleTransform();
 
         if (isTurretGunner(passenger)) {

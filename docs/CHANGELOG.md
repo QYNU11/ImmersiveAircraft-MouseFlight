@@ -261,6 +261,8 @@ is untouched.
 | v1.1.3-Beta | Mouse shooting: LMB/RMB fire weapon slots 1/2, toggle key V, version reported as `<upstream>+<fork>` |
 | v1.2.3-Beta | Basic mouse shooting release (unbound key defaults fixed, vanilla clicks blocked, toggle hint) |
 | v1.5.4-Beta | Better collision (+0.1.0), better damage particles (+0.1.0), unpowered glide (+0.1.0), mouse shooting mode kept across landing (+0.0.1) |
+| v1.5.5 | Dedicated-server fix: guard the mouse flight camera check in weapon aiming (`MouseFlight.cameraOverridden` / `RotationalManager.getCamera`) (+0.0.1) |
+| v1.5.6 | Free look keeps mouse shooting active (all branches); 1.20.1 gains seat switching with Ctrl + 1-9; flight HUD gains a FUEL row with remaining burn time (flashes red below 3 minutes) (+0.0.1) |
 
 ---
 
@@ -359,14 +361,14 @@ after every build.
 
 ## 12. Release naming
 
-Releases are named **`IA-MouseFlight-v<version>-Beta-<mc version>-<platform>`**:
+Releases are named **`IA-MouseFlight-v<version>-<mc version>-<platform>`**:
 
 | Where | Value |
 |---|---|
-| fork release (`gradle.properties`) | `mod_version=1.5.4-Beta` |
-| jar file | `IA-MouseFlight-v1.5.4-Beta-1.20.1-fabric.jar` / `-1.20.1-forge.jar` |
-| git tag | `IA-MouseFlight-v1.5.4-Beta` |
-| `mods.toml` / `fabric.mod.json` version | `1.5.0+1.5.4-Beta` |
+| fork release (`gradle.properties`) | `mod_version=1.5.6` |
+| jar file | `IA-MouseFlight-v1.5.6-1.20.1-fabric.jar` / `-1.20.1-forge.jar` |
+| git tag | `IA-MouseFlight-v1.5.6` |
+| `mods.toml` / `fabric.mod.json` version | `1.5.0+1.5.6` |
 
 **The mod reports `<upstream>+<fork release>`**, built from `upstream_version` and `mod_version`.
 The `+` is load-bearing: Forge and NeoForge use Maven versioning, where a `-` suffix is a
@@ -380,7 +382,7 @@ and fabric-loader 0.18.1:
 | `1.5.0+1.1.3` | yes | yes |
 
 The Minecraft version sits between the release version and the platform because the two branches
-of this fork share one release number: without it, `v1.5.4-Beta-fabric.jar` would name two
+of this fork share one release number: without it, `v1.5.6-fabric.jar` would name two
 different builds (1.20.1 and 1.21.1) identically.
 
 Both properties live in `gradle.properties` rather than being derived from a git tag: upstream's
